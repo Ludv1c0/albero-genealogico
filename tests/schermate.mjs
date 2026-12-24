@@ -72,6 +72,16 @@ try {
   // altre lingue, anche da destra a sinistra
   await val(`setView('nuclei');centra(ME);I18N.imposta('ar');setBanner('');window.scrollTo(0,0);1`);
   await foto('26-arabo');
+  // vista su misura e archivio (foto e documento disegnati sul momento: nessun file vero)
+  await val(`I18N.imposta('en');setView('nuclei');centra(W);OPZ.su=2;OPZ.giu=1;OPZ.linea='paterna';setView('misura');setBanner('');window.scrollTo(0,0);for(let e=document.getElementById('person');e;e=e.parentElement)e.scrollTop=0;1`);
+  await foto('28-su-misura');
+  await val(`(async()=>{const c=document.createElement('canvas');c.width=240;c.height=290;const g=c.getContext('2d');g.fillStyle='#d9c7a7';g.fillRect(0,0,240,290);g.fillStyle='#6b5638';g.beginPath();g.arc(120,108,52,0,7);g.fill();g.beginPath();g.ellipse(120,290,95,115,0,Math.PI,0);g.fill();
+    const b=await new Promise(ok=>c.toBlob(ok,'image/png'));setView('nuclei');centra(W);
+    await ARCHIVIO.allega('person',W,[new File([b],'portrait.png',{type:'image/png'})]);
+    await ARCHIVIO.allega('person',W,[new File(['%PDF-1.4 demo'],'Ellis Island passenger list.pdf',{type:'application/pdf'})]);
+    await new Promise(ok=>setTimeout(ok,900));setBanner('');const a=document.getElementById('archivio');let s=a.parentElement;while(s&&!(s.scrollHeight>s.clientHeight+5&&/auto|scroll/.test(getComputedStyle(s).overflowY)))s=s.parentElement;
+    const f=document.querySelector('#person .fissa');if(s)s.scrollTop+=a.getBoundingClientRect().top-f.getBoundingClientRect().bottom-8;return 1})()`);
+  await foto('29-archivio');
   await val(`I18N.imposta('ja');STAMPE.imposta({tipo:'ventaglio',tema:'china',generazioni:3,id:W});setView('stampe');setBanner('');window.scrollTo(0,0);1`);
   await foto('27-giapponese');
   ws.close(); console.log('ok');

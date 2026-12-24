@@ -345,6 +345,7 @@ function avvio() {
       else if (a === 'legami') dlgPersona(FOCUS, 'fam');
       else if (a === 'centra') { if (!VISTE_ALBERO.includes(VIEW)) VIEW = 'nuclei'; centra(FOCUS); }
       else if (a === 'casa') centra(ME);
+      else if (a === 'ramo') { VIEW = 'misura'; centra(FOCUS); }
       else if (a === 'desel') deseleziona();
       else if (a === 'foglio') apriScheda(!SCHEDA_APERTA);
       else if (a === 'svg') salvaSvg();

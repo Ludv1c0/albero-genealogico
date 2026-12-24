@@ -6,7 +6,8 @@
    Le caselle tratteggiate sono "buchi": cliccandole si inserisce il parente mancante.
    ==================================================================================== */
 const CW = 156, CH = 60, GAPX = 18, GAPP = 14, GAPY = 74;
-const OPZ = { buchi: 'diretti', generazioni: 6, colori: true };     // buchi: diretti | tutti | no
+const OPZ = { buchi: 'diretti', generazioni: 6, colori: true,
+  su: 3, giu: 3, linea: 'tutte', fratelli: false, coniugi: true };      // vista su misura     // buchi: diretti | tutti | no
 // preferenze di visualizzazione ricordate nel browser (nessun dato dell'albero)
 function leggiOpzioni() {
   try {
@@ -14,6 +15,9 @@ function leggiOpzioni() {
     if (['diretti', 'tutti', 'no'].includes(o.buchi)) OPZ.buchi = o.buchi;
     if ([2, 3, 4, 5, 6, 8, 12, 40].includes(o.generazioni)) OPZ.generazioni = o.generazioni;
     if (typeof o.colori === 'boolean') OPZ.colori = o.colori;
+    for (const k of ['su', 'giu']) if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] <= 40) OPZ[k] = o[k];
+    if (['tutte', 'paterna', 'materna'].includes(o.linea)) OPZ.linea = o.linea;
+    for (const k of ['fratelli', 'coniugi']) if (typeof o[k] === 'boolean') OPZ[k] = o[k];
   } catch (e) { /* preferenze non disponibili */ }
 }
 function salvaOpzioni() { try { localStorage.setItem('albero-opzioni', JSON.stringify(OPZ)); } catch (e) {} }
@@ -50,12 +54,28 @@ function rami() {
   return out.sort((a, b) => b.length - a.length);
 }
 
+// ---------------------------------------------------------------- solo una parte dell'albero
+function scegliRamo(c) {
+  const vis = new Set([c]);
+  const sali = (partenza, passo) => { let fronte = [c]; for (let g = 0; g < partenza && fronte.length; g++) { fronte = fronte.flatMap(x => passo(x, g)).filter(x => !vis.has(x)); fronte.forEach(x => vis.add(x)); } };
+  sali(OPZ.su, (x, g) => {
+    if (g || OPZ.linea === 'tutte') return parentsOf(x);
+    const p = DB.people[x], f = p.fc.length ? F(p.fc[0]) : null, uno = f && (OPZ.linea === 'paterna' ? f.f : f.m);
+    return uno ? [uno] : [];
+  });
+  sali(OPZ.giu, x => childrenOf(x));
+  if (OPZ.fratelli) siblingsOf(c).forEach(s => vis.add(s));
+  if (OPZ.coniugi) for (const id of [...vis]) spousesOf(id).forEach(s => vis.add(s));
+  return vis;
+}
+
 // ---------------------------------------------------------------- grafo da disegnare
 function costruisciGrafo(modo) {
   const c = CENTRO;
   const diretti = antenatiSet(c, 40);
   let vis;
   if (modo === 'tutto') vis = new Set(Object.keys(DB.people));
+  else if (modo === 'misura') vis = scegliRamo(c);
   else {
     vis = modo === 'discendenti' ? new Set([c]) : antenatiSet(c, OPZ.generazioni);
     discendenti(vis);
@@ -67,17 +87,18 @@ function costruisciGrafo(modo) {
   const fantasma = (dati) => { const key = 'g' + nodi.size; nodi.set(key, { key, ghost: dati }); return key; };
   for (const f of Object.values(DB.families)) {
     const genitori = [f.f, f.m].filter(x => x && vis.has(x)), ch = f.ch.filter(x => vis.has(x));
+    const senzaVuoti = modo === 'discendenti' || modo === 'misura';
     if (modo === 'discendenti' && !genitori.length) continue;
     if (genitori.length + ch.length < 2 && !(genitori.length + ch.length === 1 && OPZ.buchi !== 'no' && f.ch.length)) continue;
     const par = genitori.slice();
     const vuoti = !f.f && !f.m;
-    if (OPZ.buchi !== 'no' && ch.length && modo !== 'discendenti' && (!vuoti || OPZ.buchi === 'tutti' || ch.some(x => diretti.has(x)))) {
+    if (OPZ.buchi !== 'no' && ch.length && !senzaVuoti && (!vuoti || OPZ.buchi === 'tutti' || ch.some(x => diretti.has(x)))) {
       if (!f.f) par.unshift(fantasma({ fid: f.id, cid: ch[0], slot: 'father' }));
       if (!f.m) par.push(fantasma({ fid: f.id, cid: ch[0], slot: 'mother' }));
     }
     if (par.length + ch.length >= 2) fam.push({ id: f.id, par, ch, fuori: f.rel === 'Unmarried', nonBio: new Set(ch.filter(c => f.figli[c] && (f.figli[c].frel !== 'Birth' || f.figli[c].mrel !== 'Birth'))) });
   }
-  if (OPZ.buchi !== 'no' && modo !== 'discendenti') {
+  if (OPZ.buchi !== 'no' && modo !== 'discendenti' && modo !== 'misura') {
     for (const id of vis) {
       if (DB.people[id].fc.length || !(OPZ.buchi === 'tutti' || diretti.has(id))) continue;
       fam.push({ id: null, par: [fantasma({ cid: id, slot: 'father' }), fantasma({ cid: id, slot: 'mother' })], ch: [id] });
@@ -255,13 +276,15 @@ function scheda(nodo, p) {
   const col = h.g === 'M' ? 'var(--m)' : h.g === 'F' ? 'var(--f)' : 'var(--u)';
   const nascosti = [...parentsOf(h.id), ...childrenOf(h.id), ...spousesOf(h.id), ...siblingsOf(h.id)].filter(r => !VISIBILI.has(r)).length;
   const tinta = RAMO_NODI.get(nodo.key), attenua = OPZ.colori && !deselezionato() && !sel && !tinta;
+  const foto = ARCHIVIO.fotoProfilo(h), lun = foto ? 13 : 20;
   return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}${tinta ? ' inramo' : ''}${attenua ? ' fuoriramo' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
     ${tinta && !sel ? `<rect class="alone-ramo" x="-4" y="-4" width="${CW + 8}" height="${CH + 8}" rx="12" style="stroke:${tinta}"/>` : ''}
     <rect class="bg" width="${CW}" height="${CH}" rx="9" style="stroke:${col}"/>
     <rect x="6" y="8" width="5" height="${CH - 16}" rx="2.5" fill="${col}"/>
     ${sel ? `<g class="etichetta" transform="translate(8,-9)"><rect width="96" height="15" rx="7.5"/><text x="48" y="11">✔ SELEZIONATO</text></g>` : ''}
-    <text x="18" y="20" class="nm" data-nt>${esc(taglia(h.vuota ? I18N.t('Sconosciuto/a') : (h.n || '?'), 20))}</text>
-    <text x="18" y="36" class="nm" data-nt>${esc(taglia(h.s || '', 20))}</text>
+    <text x="18" y="20" class="nm" data-nt>${esc(taglia(h.vuota ? I18N.t('Sconosciuto/a') : (h.n || '?'), lun))}</text>
+    <text x="18" y="36" class="nm" data-nt>${esc(taglia(h.s || '', lun))}</text>
+    ${foto ? `<image x="${CW - 44}" y="8" width="38" height="44" preserveAspectRatio="xMidYMid slice" href="${foto}"/>` : ''}
     <text x="18" y="51" class="an">${esc(taglia(anni(h), 24))}</text>
     ${nascosti ? `<g class="mini" data-centra="${h.id}" transform="translate(${CW - 14},${CH - 12})"><circle r="9"/><text y="4">⋯</text><title>Altri ${nascosti} parenti: centra qui</title></g>` : ''}
     ${sel ? `<g class="mini az" data-az="aggiungi" transform="translate(${CW / 2},${CH + 1})"><circle r="12"/><text y="5">+</text><title>Aggiungi parente</title></g>
@@ -382,7 +405,7 @@ function viewAlbero(modo) {
   const xs = [...l.pos.values()].map(p => p.x), ys = [...l.pos.values()].map(p => p.y);
   const sel = deselezionato() ? null : [...nodi.values()].find(n => n.pid === FOCUS);
   LAYOUT = { x0: Math.min(...xs) - 40, y0: Math.min(...ys) - 50, x1: Math.max(...xs) + CW + 40, y1: Math.max(...ys) + CH + 40, sel: sel && l.pos.get(sel.key) };
-  const titolo = { nuclei: 'Nuclei familiari di ', antenati: 'Antenati di ', discendenti: 'Discendenti di ', tutto: 'Albero completo, centro: ' }[modo];
+  const titolo = { nuclei: 'Nuclei familiari di ', antenati: 'Antenati di ', discendenti: 'Discendenti di ', tutto: 'Albero completo, centro: ', misura: 'Ramo scelto di ' }[modo];
   return `<div class="card">
     <div class="panelhead"><div><h2>${deselezionato() && modo === 'tutto' ? 'Albero completo' : titolo + esc(fullName(P(CENTRO)))}</h2>
       ${deselezionato() ? '<div class="scelto nessuno">Nessuna persona selezionata: clicca una casella</div>' : `<div class="scelto">Hai selezionato: <b>${esc(fullName(P(FOCUS)))}</b></div>`}
@@ -391,7 +414,7 @@ function viewAlbero(modo) {
       <div class="opz">
         <label>Caselle vuote <select id="ob"><option value="diretti">antenati diretti</option><option value="tutti">tutti</option><option value="no">nascoste</option></select></label>
         <label class="chk2"><input type="checkbox" id="oc"${OPZ.colori ? ' checked' : ''}> Colora i rami</label>
-        <label>Generazioni <select id="og">${[2, 3, 4, 5, 6, 8, 12, 40].map(n => `<option value="${n}">${n === 40 ? 'tutte' : n}</option>`).join('')}</select></label>
+        ${modo === 'misura' ? opzioniRamo() : `<label>Generazioni <select id="og">${[2, 3, 4, 5, 6, 8, 12, 40].map(n => `<option value="${n}">${n === 40 ? 'tutte' : n}</option>`).join('')}</select></label>`}
         ${deselezionato() ? '' : '<button class="btn" data-act="desel" title="Esc">✕ Deseleziona</button>'}
         <button class="btn" data-act="casa">★ Torna alla persona principale</button>
         <button class="btn" data-act="svg">Salva immagine</button>
@@ -401,6 +424,13 @@ function viewAlbero(modo) {
   </div>`;
 }
 
+function opzioniRamo() {
+  const gen = (id, et) => `<label>${et} <select data-ramo="${id}">${[0, 1, 2, 3, 4, 5, 6, 8, 40].map(n => `<option value="${n}"${OPZ[id] === n ? ' selected' : ''}>${n === 40 ? 'tutte' : n}</option>`).join('')}</select></label>`;
+  return `${gen('su', 'Generazioni sopra')}${gen('giu', 'Generazioni sotto')}
+    <label>Linea <select data-ramo="linea">${[['tutte', 'entrambe'], ['paterna', 'solo paterna'], ['materna', 'solo materna']].map(([k, t]) => `<option value="${k}"${OPZ.linea === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="chk2"><input type="checkbox" data-ramo="fratelli"${OPZ.fratelli ? ' checked' : ''}> Fratelli e sorelle</label>
+    <label class="chk2"><input type="checkbox" data-ramo="coniugi"${OPZ.coniugi ? ' checked' : ''}> Coniugi e partner</label>`;
+}
 function afterAlbero(modo) {
   const svg = $('#alb'), L = LAYOUT;
   const r = svg.getBoundingClientRect(), w = r.width || 900, h = r.height || 600;
@@ -415,10 +445,14 @@ function afterAlbero(modo) {
   }
   const pz = panZoom(svg, VB.slice(), v => { VB = v.slice(); });
   $('.zoom').addEventListener('click', e => { const z = e.target.dataset.z; if (z === 'reset') pz.set(tutto); else if (z) pz[z](); });
-  $('#ob').value = OPZ.buchi; $('#og').value = OPZ.generazioni;
+  $('#ob').value = OPZ.buchi; if ($('#og')) $('#og').value = OPZ.generazioni;
+  document.querySelectorAll('[data-ramo]').forEach(x => x.addEventListener('change', () => {
+    const k = x.dataset.ramo; OPZ[k] = x.type === 'checkbox' ? x.checked : k === 'linea' ? x.value : +x.value;
+    salvaOpzioni(); VB = null; render();
+  }));
   $('#ob').addEventListener('change', e => { OPZ.buchi = e.target.value; salvaOpzioni(); render(); });
   $('#oc').addEventListener('change', e => { OPZ.colori = e.target.checked; salvaOpzioni(); render(); });
-  $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; salvaOpzioni(); VB = null; render(); });
+  if ($('#og')) $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; salvaOpzioni(); VB = null; render(); });
   svg.addEventListener('click', e => {
     const az = e.target.closest('[data-az]');
     if (az) { az.dataset.az === 'aggiungi' ? dlgAggiungi(FOCUS) : dlgPersona(FOCUS); return; }

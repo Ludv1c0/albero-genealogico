@@ -1,7 +1,7 @@
 /* ====================================================================================
    REGIA: stato, pagine, pannello persona, elenchi e ricerca.
    ==================================================================================== */
-const VISTE_ALBERO = ['nuclei', 'antenati', 'discendenti', 'tutto'];
+const VISTE_ALBERO = ['nuclei', 'antenati', 'discendenti', 'tutto', 'misura'];
 const ELENCO = { tab: 'persone', q: '', g: '', stato: '', manca: '', da: '', a: '', lettera: '', ord: 'cognome', verso: 1 };
 
 function aggiorna() {
@@ -95,12 +95,12 @@ function sidePanel() {
     <div class="fissa">
     <div class="hai">Hai selezionato</div>
     <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${I18N.t(p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato')}${p.live ? ' · ' + I18N.t('vivente') : ''}</span><span class="note">${p.id}</span><button class="btn mini2 desel" data-act="desel" title="Deseleziona e mostra tutto l'albero (Esc)">✕ Deseleziona</button></div>
-    <h2 style="margin-top:8px">${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</h2>
+    ${ARCHIVIO.fotoProfilo(p) ? `<img class="profilo" src="${ARCHIVIO.fotoProfilo(p)}" alt="">` : ''}<h2 style="margin-top:8px">${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</h2>
     ${p.nick || p.alt.length ? `<div class="sub">${p.nick ? 'detto «' + esc(p.nick) + '»' : ''}${p.alt.length ? ' anche ' + esc(p.alt.join(', ')) : ''}</div>` : ''}
     <div class="sub">${esc(lifeSpan(p)) || 'Date non indicate'}</div>
     ${relTxt ? `<p style="margin:0 0 12px"><span class="badge">Per ${esc(fullName(P(ME)))}: ${esc(relTxt)}</span></p>` : ''}
     <div class="row2"><button class="btn primary" data-act="modifica">✎ Modifica</button><button class="btn primary" data-act="aggiungi">+ Parente</button><button class="btn" data-act="collega">Collega…</button></div>
-    <div class="row2"><button class="btn" data-act="centra">Centra albero</button><button class="btn" data-act="calc">Parentela</button><button class="btn" data-act="relazioni">Tutte le relazioni</button></div>
+    <div class="row2"><button class="btn" data-act="centra">Centra albero</button><button class="btn" data-act="ramo">Solo questo ramo</button><button class="btn" data-act="calc">Parentela</button><button class="btn" data-act="relazioni">Tutte le relazioni</button></div>
     <div class="row2">${FOCUS === ME ? '<span class="badge">★ Persona principale</span>' : '<button class="btn" data-act="me">★ Rendi principale</button>'}</div>
     </div>
     ${bloccoRicerca(p)}
@@ -108,6 +108,7 @@ function sidePanel() {
     <div class="grp"><h3>Fatti <button class="btn mini2" data-act="evento">+ Aggiungi</button></h3><ul class="evl">${evs}${unioni}</ul></div>
     ${p.attr.length ? `<div class="grp"><h3>Attributi</h3><ul class="evl">${p.attr.map(a => `<li><b>${esc(a.tipo)}</b>: ${esc(a.val)}</li>`).join('')}</ul></div>` : ''}
     ${p.note.length ? `<div class="grp"><h3>Note</h3><ul class="evl">${p.note.map(n => `<li class="pre" data-nt>${esc(n.testo)}</li>`).join('')}</ul></div>` : ''}
+    ${p.vuota ? '' : ARCHIVIO.sezione(p)}
     ${p.url.length ? `<div class="grp"><h3>Collegamenti web</h3><ul class="evl">${p.url.map(u => `<li>${/^https?:/i.test(u.href) ? `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(u.descr || u.href)}</a>` : esc(u.href)}</li>`).join('')}</ul></div>` : ''}
     ${Object.keys(p.altro).length ? `<p class="note">Nel file anche: ${esc(ALTRO_TESTO(p.altro))} (conservati, modificabili da Modifica → XML).</p>` : ''}
     <div class="row2"><button class="btn" data-act="legami">Modifica o togli legami</button></div>

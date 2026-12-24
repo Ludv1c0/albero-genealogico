@@ -315,3 +315,7 @@ select.lingue option{color:initial}
 [dir=rtl] .stage,[dir=rtl] #stanteprima,[dir=rtl] .stage svg{direction:ltr}
 [dir=rtl] input,[dir=rtl] textarea{text-align:right}
 .tgesito{list-style:none;margin:0 0 10px;padding:0;font-size:13px}.tgesito li{margin:3px 0}
+.profilo{float:right;width:76px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#8884);margin:6px 0 6px 10px}
+.archl{list-style:none;margin:0 0 8px;padding:0}.archl li{margin:0 0 8px}.arch{display:flex;gap:8px;align-items:center;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.arch img{width:40px;height:40px;object-fit:cover;border-radius:6px}.arch .ico{font-size:22px;width:40px;text-align:center}.archl small{display:block;opacity:.75}
+.archdove{display:block;margin:0 0 6px;font-size:13px}.archgrande{display:block;max-width:100%;max-height:60vh;margin:0 auto 10px}

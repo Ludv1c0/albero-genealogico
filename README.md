@@ -34,6 +34,21 @@ Gramps code, and does not replace Gramps. The name “Gramps” appears here onl
 program works with, and belongs to its project. Please do not ask the Gramps community for help with
 this program.
 
+## Show only part of a large tree
+
+The **Custom view** tab (or **“Only this branch”** in a person’s panel) starts from the selected person
+and lets you choose how many generations to show above and below, both lines or only the paternal or
+maternal one, and whether to include siblings and partners.
+
+## Photos and documents
+
+Every person has an **Archive**: add photos, certificates, a passenger list, letters, and attach them
+to the person or to one event (for example an emigration). The first picture is the profile photo,
+shown in the panel and in the tree. Files are stored as Gramps media objects inside a **`.gpkg`**
+package, the format Gramps imports together with its files; once you add one, the tree is downloaded
+as `.gpkg` (up to 25 MB per file). Files that a `.gramps` file only references on another computer
+cannot be shown. A Telegram bot cannot download backups over 20 MB.
+
 ## Why a different path
 
 Most family tree services are closed: your research lives on their servers, in their format, under
@@ -99,6 +114,7 @@ recommended** as a safeguard.
 | ![Context menu](docs/img/12-menu.png) Right-click menu | <img src="docs/img/13-telefono.png" width="300" alt="On a phone"> On a phone |
 | ![Telegram](docs/img/15-telegram.png) Telegram backup | ![Online searches](docs/img/16-ricerche.png) Online searches |
 | ![Arabic](docs/img/26-arabo.png) Arabic, right to left | ![Japanese](docs/img/27-giapponese.png) Japanese |
+| ![Custom view](docs/img/28-su-misura.png) Custom view: only the part you choose | ![Archive](docs/img/29-archivio.png) Photos and documents |
 
 ### Moving around the tree
 

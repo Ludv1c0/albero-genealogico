@@ -21,7 +21,7 @@ const ORDINE = {
   database: ['header','name-formats','tags','events','people','families','citations','sources','places','objects','repositories','notes','bookmarks','namemaps']
 };
 // sezione, elemento, prefisso ID
-const TIPI = { person: ['people','I'], family: ['families','F'], event: ['events','E'], placeobj: ['places','P'], note: ['notes','N'] };
+const TIPI = { person: ['people','I'], family: ['families','F'], event: ['events','E'], placeobj: ['places','P'], note: ['notes','N'], object: ['objects','O'] };
 
 const S = { doc: null, ns: null, nomeFile: 'albero.gramps', formato: 'gramps', tar: null,
             undo: [], redo: [], modifiche: 0, ascoltatori: [], idx: null };
@@ -76,7 +76,7 @@ function nuovoOggetto(tag, attr) {
 
 // ---------------------------------------------------------------- indici
 function indicizza() {
-  const idx = { h: new Map(), person: new Map(), family: new Map(), event: new Map(), placeobj: new Map(), note: new Map() };
+  const idx = { h: new Map(), person: new Map(), family: new Map(), event: new Map(), placeobj: new Map(), note: new Map(), object: new Map() };
   for (const [tag, [sez]] of Object.entries(TIPI)) {
     const s = figlio(S.doc.documentElement, sez);
     if (s) for (const e of figli(s, tag)) { idx.h.set(e.getAttribute('handle'), e); idx[tag].set(e.getAttribute('id') || e.getAttribute('handle'), e); }
@@ -172,10 +172,43 @@ function nomeExport() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${base}_mod_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${S.formato}`;
 }
+// ---------------------------------------------------------------- file del pacchetto
+const percorso = s => String(s || '').replace(/\\/g, '/').replace(/^\.?\//, '');
+function vocePacchetto(src) {
+  if (!S.tar) return null;
+  const q = percorso(src);
+  return S.tar.find(v => percorso(v.nome) === q) || S.tar.find(v => q.endsWith('/' + percorso(v.nome)) && percorso(v.nome) !== 'data.gramps') || null;
+}
+function voceTar(nome, corpo) {
+  const h = new Uint8Array(512), enc = new TextEncoder(), metti = (t, o) => h.set(enc.encode(t), o);
+  metti(nome, 0); metti('0000644\0', 100); metti('0000000\0', 108); metti('0000000\0', 116);
+  metti(Math.floor(Date.now() / 1000).toString(8).padStart(11, '0') + '\0', 136); metti('0', 156); metti('ustar\u000000', 257);
+  return { nome, intest: h, corpo };
+}
+/** mette un file nel pacchetto (creandolo se serve) e ne restituisce il percorso */
+function aggiungiVoce(nome, corpo) {
+  if (!S.tar) { S.tar = [voceTar('data.gramps', new Uint8Array(0))]; }
+  S.formato = 'gpkg';
+  const pulito = nome.normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60) || 'file';
+  const caso = [...crypto.getRandomValues(new Uint8Array(4))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const v = Object.assign(voceTar('media/' + caso + '_' + pulito, corpo), { agg: true });
+  S.tar.push(v);
+  return v.nome;
+}
+/** dopo un'unione: porta nel pacchetto i file degli altri database */
+function accogliFile(tar) {
+  for (const v of tar || []) {
+    if (percorso(v.nome) === 'data.gramps' || !v.corpo.length || vocePacchetto(v.nome)) continue;
+    if (!S.tar) S.tar = [voceTar('data.gramps', new Uint8Array(0))];
+    S.formato = 'gpkg'; S.tar.push(Object.assign({}, v, { agg: true }));
+  }
+}
 async function esporta() {
   let bytes = await gzip(new TextEncoder().encode(xml()));
   if (S.formato === 'gpkg') {
-    const voci = S.tar.map(v => v.nome.replace(/^\.\//, '') === 'data.gramps' ? Object.assign({}, v, { corpo: bytes }) : v);
+    // i file aggiunti qui e poi tolti (o annullati) non entrano nel pacchetto
+    const usati = new Set([...S.idx.object.values()].map(o => figlio(o, 'file')).filter(Boolean).map(x => percorso(x.getAttribute('src'))));
+    const voci = S.tar.filter(v => !v.agg || usati.has(percorso(v.nome))).map(v => v.nome.replace(/^\.\//, '') === 'data.gramps' ? Object.assign({}, v, { corpo: bytes }) : v);
     bytes = await gzip(scriviTar(voci));
   }
   return { blob: new Blob([bytes], { type: 'application/gzip' }), nome: nomeExport() };
@@ -259,12 +292,13 @@ function evDB(ref) {
   return { id: idDi(e), tipo, tn: nomeEvento(tipo), ruolo: ref.getAttribute('role') || 'Primary', data: d,
     t: tipo === 'Birth' ? 12 : tipo === 'Death' ? 13 : tipo === 'Marriage' ? 1 : tipo === 'Engagement' ? 6 : 0,
     y: d.y || null, m: d.m || null, d: d.d || null, rng: due && d.y && d.y2 ? [d.y, d.y2] : null,
-    p: pl ? idDi(pl) : null, desc: testo(e, 'description') };
+    p: pl ? idDi(pl) : null, desc: testo(e, 'description'), media: mediaDi(e) };
 }
+const mediaDi = el => linkDi(el, 'objref').map(o => { const f = figlio(o, 'file'); return { id: idDi(o), src: f ? f.getAttribute('src') || '' : '', mime: f ? f.getAttribute('mime') || '' : '', descr: f ? f.getAttribute('description') || f.getAttribute('src') || '' : '' }; });
 const noteDi = el => linkDi(el, 'noteref').map(n => ({ id: idDi(n), tipo: n.getAttribute('type') || '', testo: testo(n, 'text') }));
 // riferimenti che l'app mostra ma non modifica nelle maschere (restano nel file)
 function altro(el) {
-  const c = {}; const NOMI = { citationref: 'citazioni', objref: 'media', address: 'indirizzi', tagref: 'etichette', personref: 'associazioni', lds_ord: 'ordinanze LDS' };
+  const c = {}; const NOMI = { citationref: 'citazioni', address: 'indirizzi', tagref: 'etichette', personref: 'associazioni', lds_ord: 'ordinanze LDS' };
   for (const k of el.children) if (NOMI[k.localName]) c[NOMI[k.localName]] = (c[NOMI[k.localName]] || 0) + 1;
   return c;
 }
@@ -290,7 +324,7 @@ function toDB() {
       ev, fc: linkDi(el, 'childof').map(idDi), fs: linkDi(el, 'parentin').map(idDi),
       attr: figli(el, 'attribute').map(a => ({ tipo: a.getAttribute('type'), val: a.getAttribute('value') })),
       url: figli(el, 'url').map(a => ({ href: a.getAttribute('href'), tipo: a.getAttribute('type') || '', descr: a.getAttribute('description') || '' })),
-      note: noteDi(el), altro: altro(el) };
+      note: noteDi(el), altro: altro(el), media: mediaDi(el) };
     p.b = ev.find(e => e.tipo === 'Birth' && e.ruolo === 'Primary') || null;
     p.d = ev.find(e => e.tipo === 'Death' && e.ruolo === 'Primary') || null;
     p.live = !p.d && (!p.b || !p.b.y || p.b.y >= new Date().getFullYear() - 105);
@@ -300,7 +334,7 @@ function toDB() {
     const f = linkUno(el, 'father'), m = linkUno(el, 'mother'), rel = figlio(el, 'rel');
     families[id] = { id, f: f && idDi(f), m: m && idDi(m), ch: linkDi(el, 'childref').map(idDi),
       rel: rel ? rel.getAttribute('type') : 'Unknown',
-      evd: figli(el, 'eventref').map(evDB).filter(Boolean), note: noteDi(el), altro: altro(el),
+      evd: figli(el, 'eventref').map(evDB).filter(Boolean), media: mediaDi(el), note: noteDi(el), altro: altro(el),
       figli: Object.fromEntries(figli(el, 'childref').filter(c => daH(c.getAttribute('hlink'))).map(c => [idDi(daH(c.getAttribute('hlink'))), { frel: c.getAttribute('frel') || 'Birth', mrel: c.getAttribute('mrel') || 'Birth' }])) };
   }
   const pe = figlio(S.doc.documentElement, 'people');
@@ -390,6 +424,21 @@ const slotPer = (p, preferito) => preferito || (testo(p, 'gender') === 'F' ? 'mo
 
 // ---------------------------------------------------------------- operazioni (usare dentro G.tx)
 const op = {
+  allega(tipo, oid, file, descrizione) {
+    const el = obj(tipo, oid), o = nuovoOggetto('object');
+    o.appendChild(crea('file', { src: aggiungiVoce(file.nome, file.corpo), mime: file.mime, description: descrizione }));
+    inserisci(el, crea('objref', { hlink: H(o) })); tocca(el);
+    return idDi(o);
+  },
+  profilo(pid, mid) {
+    const el = persona(pid), o = obj('object', mid), ref = figli(el, 'objref').find(c => c.getAttribute('hlink') === H(o));
+    if (ref) { el.insertBefore(ref, figli(el, 'objref')[0]); tocca(el); }
+  },
+  stacca(tipo, oid, mid) {
+    const el = obj(tipo, oid), o = obj('object', mid), h = H(o);
+    togliLink(el, 'objref', o);
+    if (![...S.doc.getElementsByTagNameNS(S.ns, 'objref')].some(r => r.getAttribute('hlink') === h)) o.remove();
+  },
   creaPersona(dati) {
     const p = nuovoOggetto('person');
     inserisci(p, crea('gender', null, (dati && dati.g) || 'U'));
@@ -699,7 +748,7 @@ function sezioneExtra(sez) {
     testo: [...e.children].map(c => c.textContent.trim() || c.getAttribute('val') || c.getAttribute('value') || c.getAttribute('src') || '').filter(Boolean).join(' · ') || e.getAttribute('name') || e.getAttribute('description') || '' }));
 }
 
-return { ORDINE, S, apri, leggi, parse, nuovoHandle, nuovo, sezioneExtra, esporta, xml, xmlDi, tx, op, toDB, leggiData, nomeEvento, EV_IT,
+return { ORDINE, vocePacchetto, aggiungiVoce, accogliFile, S, apri, leggi, parse, nuovoHandle, nuovo, sezioneExtra, esporta, xml, xmlDi, tx, op, toDB, leggiData, nomeEvento, EV_IT,
   annulla: () => muovi(S.undo, S.redo), ripeti: () => muovi(S.redo, S.undo),
   ascolta: f => S.ascoltatori.push(f), aperto: () => !!S.doc };
 })();

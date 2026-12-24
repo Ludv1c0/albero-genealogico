@@ -455,6 +455,57 @@
       t('calendario: compleanni solo dei vivi e date di morte dei defunti', dentro([misto, '✶'], soloVivi) && dentro([misto, '†'], soloDefunti) && n(misto, '†') > 0 && !n(soloDefunti, '✶') && !n(misto, '⚭'), dette.join(' '));
       STAMPE.imposta({ anniversari: true, date_defunti: 'entrambe', chi: 'tutti' });
     }
+    {
+      // ---- archivio di foto e documenti, e vista su misura
+      const salvato = (await G.esporta()), primaXml = G.xml(), primaTar = G.S.tar, primaFmt = G.S.formato, primoNome = G.S.nomeFile;
+      const tela = document.createElement('canvas'); tela.width = 40; tela.height = 50; tela.getContext('2d').fillRect(0, 0, 40, 50);
+      const foto = new File([await new Promise(ok => tela.toBlob(ok, 'image/png'))], 'ritratto à.png', { type: 'image/png' });
+      const atto = new File(['%PDF-1.4 prova'], 'registro di Ellis Island.pdf', { type: 'application/pdf' });
+      const chi = Object.values(DB.people).find(p => p.ev.length && p.fc.length).id;
+      select(chi); setView('nuclei'); centra(chi);
+      await ARCHIVIO.allega('person', chi, [atto, foto]);
+      await ARCHIVIO.allega('event', DB.people[chi].ev[0].id, [atto]);
+      await new Promise(ok => setTimeout(ok, 700));
+      t('archivio: file collegati a persona ed evento, database diventato .gpkg', DB.people[chi].media.length === 2 && DB.people[chi].ev[0].media.length === 1 && G.S.formato === 'gpkg');
+      t('archivio: la prima immagine è la foto profilo, in scheda e nell\'albero', !!ARCHIVIO.fotoProfilo(DB.people[chi]) && !!document.querySelector('#side img.profilo') && !!document.querySelector(`#alb [data-p="${chi}"] image`));
+      t('archivio: la sezione nella scheda elenca tre file', document.querySelectorAll('#archivio .archl li').length === 3);
+      const pacco = await G.esporta(), riletto = await G.leggi(await pacco.blob.arrayBuffer());
+      const file = riletto.tar.filter(v => v.nome.startsWith('media/'));
+      t('archivio: il pacchetto scaricato contiene i file', /\.gpkg$/.test(pacco.nome) && file.length === 3 && file.some(v => new TextDecoder().decode(v.corpo) === '%PDF-1.4 prova'));
+      const mid = DB.people[chi].media[1].id;
+      G.tx('x', () => G.op.profilo(chi, mid)); aggiorna();
+      t('archivio: si può scegliere la foto profilo', DB.people[chi].media[0].id === mid);
+      G.tx('x', () => G.op.stacca('person', chi, mid)); aggiorna();
+      const dopo = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
+      t('archivio: un file tolto non resta nel pacchetto', DB.people[chi].media.length === 1 && dopo.tar.filter(v => v.nome.startsWith('media/')).length === 2);
+      G.annulla(); aggiorna();
+      const annullato = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
+      t('archivio: annullando il file ritorna', annullato.tar.filter(v => v.nome.startsWith('media/')).length === 3);
+      {
+        // unione: i file dell'altro database arrivano nel pacchetto
+        const altro = await G.leggi(await (await G.esporta()).blob.arrayBuffer()), tenuto = G.xml(), tar = G.S.tar, fmt = G.S.formato;
+        await G.apri(await salvato.blob.arrayBuffer(), primoNome);
+        G.tx('x', () => UNIONE.fondi(G.S.doc, [{ nome: 'altro.gpkg', doc: altro.doc, formato: 'gpkg', tar: altro.tar }], { auto: true, scelte: {}, stessa: {} }));
+        G.accogliFile(altro.tar); aggiorna();
+        const unito = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
+        t('archivio: l\'unione porta anche foto e documenti', unito.tar.filter(v => v.nome.startsWith('media/')).length === 3 && DB.people[chi].media.length >= 2, DB.people[chi] && DB.people[chi].media.length);
+        G.S.tar = tar; G.S.formato = fmt;
+      }
+      // vista su misura
+      const persone = () => new Set([...document.querySelectorAll('#alb [data-p]')].map(x => x.dataset.p));
+      const imposta = (k, v) => { const x = document.querySelector(`[data-ramo="${k}"]`); if (x.type === 'checkbox') x.checked = v; else x.value = v; x.dispatchEvent(new Event('change')); };
+      setView('misura'); centra(chi);
+      imposta('su', 1); imposta('giu', 0); imposta('fratelli', false); imposta('coniugi', false); imposta('linea', 'tutte');
+      const genitori = persone(), attesi = [chi, ...parentsOf(chi)];
+      t('su misura: un livello sopra mostra solo i genitori', genitori.size === attesi.length && attesi.every(x => genitori.has(x)), genitori.size + ' / ' + attesi.length);
+      imposta('su', 40); const tutti = persone().size; imposta('linea', 'paterna'); const paterni = persone();
+      const madre = DB.people[chi].fc.length && F(DB.people[chi].fc[0]).m;
+      t('su misura: la sola linea paterna esclude la madre', paterni.size < tutti && !(madre && paterni.has(madre)), tutti + ' → ' + paterni.size);
+      imposta('su', 0); imposta('giu', 0); imposta('linea', 'tutte');
+      t('su misura: zero generazioni mostra la sola persona', persone().size === 1);
+      imposta('su', 3); imposta('giu', 3); imposta('coniugi', true);
+      await G.apri(await salvato.blob.arrayBuffer(), primoNome); aggiorna(); setView('nuclei');
+    }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
     const codici = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'de', 'ja'];

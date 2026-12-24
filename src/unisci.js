@@ -10,11 +10,11 @@ async function aggiungiFontiUnione(files) {
   UN.errore = ''; UN.esito = null;
   for (const f of files) {
     try {
-      const { doc, formato } = await G.leggi(await f.arrayBuffer());
+      const { doc, formato, tar } = await G.leggi(await f.arrayBuffer());
       const primo = t => doc.getElementsByTagName(t)[0];
       const origine = [primo('created') && 'Gramps ' + primo('created').getAttribute('version'), primo('created') && 'esportato il ' + (primo('created').getAttribute('date') || '').split('-').reverse().join('/'),
         primo('resname') && primo('resname').textContent && 'di ' + primo('resname').textContent].filter(Boolean).join(', ');
-      UN.fonti.push({ nome: f.name, doc, formato, origine, persone: doc.getElementsByTagName('person').length });
+      UN.fonti.push({ nome: f.name, doc, formato, tar, origine, persone: doc.getElementsByTagName('person').length });
     } catch (e) { UN.errore += 'Non riesco a leggere «' + f.name + '»: ' + e.message + ' '; }
   }
   render();
@@ -79,7 +79,7 @@ function viewUnisci() {
       ${r.conflitti.length > MAX || r.agganci.length > MAX ? `<p class="note">Elenco troncato a ${MAX} voci: usa «Scegli tutti» o la scelta automatica per le restanti.</p>` : ''}
       <p><button class="btn primary" id="unvai"${mancano || aperte ? ' disabled' : ''}>Crea il database unito</button> ${mancano || aperte ? `<span class="note">Mancano <b>${aperte}</b> risposte «stessa persona?» e <b>${mancano}</b> scelte sui dati.</span>` : ''}</p>
       <p class="note">Nasce un <b>nuovo database</b> («figlio»), che viene scaricato: <b>i file di partenza non vengono toccati</b>.</p>
-      <p class="note">L'unione <b>aggiunge e aggiorna, non cancella</b>: ciò che hai eliminato in un file ma esiste ancora nell'altro ricompare. Dei pacchetti .gpkg aggiunti vengono uniti i dati, <b>non i file di foto e documenti</b>.</p>`;
+      <p class="note">L'unione <b>aggiunge e aggiorna, non cancella</b>: ciò che hai eliminato in un file ma esiste ancora nell'altro ricompare. Dei pacchetti .gpkg aggiunti vengono uniti anche <b>foto e documenti</b>.</p>`;
   }
   return `<section class="card sec un scroll"><h2>Unisci database</h2>${corpo}</section>`;
 }
@@ -90,6 +90,7 @@ async function eseguiUnione(giaConfermata) {
   try {
     const nomi = UN.fonti.map(f => f.nome).join(', ');
     const esito = G.tx('unione con ' + nomi, () => UNIONE.fondi(G.S.doc, UN.fonti, UN));
+    for (const f of UN.fonti) G.accogliFile(f.tar);
     // il risultato e' un file nuovo: quello di partenza non va piu' riscritto
     SALVA.auto = null; SALVA.errore = null; clearTimeout(SALVA.timer);
     G.S.nomeFile = 'unione_' + G.S.nomeFile.replace(/^unione_/, '');
