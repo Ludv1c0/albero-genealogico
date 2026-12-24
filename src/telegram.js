@@ -1,0 +1,257 @@
+/* ====================================================================================
+   BACKUP SU TELEGRAM (facoltativo)
+   - a ogni modifica il database viene mandato come documento al chat id scelto, col TUO bot
+   - VINCE IL PIU' NUOVO: se nella chat c'e' un database con modifiche successive alla versione
+     da cui stai lavorando, si carica quello (la tua versione viene scaricata come copia) e il tuo
+     invio non lo scavalca. Si controlla all'apertura, prima di ogni invio e ogni minuto
+   - un bot NON puo' rileggere la cronologia: per questo ogni backup viene «fissato» in alto,
+     e il recupero legge il messaggio fissato (getChat). In piu' guarda i file mandati al bot
+     nelle ultime 24 ore (getUpdates).
+   - token e chat id stanno solo nella memoria del browser; non entrano mai nei file
+   ==================================================================================== */
+const TG = (function () {
+'use strict';
+const K = 'albero-telegram', ATTESA = 8000, LIMITE = 20 * 1024 * 1024;
+const S = { timer: null, inviate: 0, coda: Promise.resolve(), stato: '', errore: '', ora: 0, base: null, allineate: 0, daChat: false };
+const PERIODO = 60000;
+
+const leggi = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
+const scrivi = c => { try { localStorage.setItem(K, JSON.stringify(c)); } catch (e) { setBanner('Non riesco a salvare le impostazioni in questo browser.', true); } };
+const attivo = () => { const c = leggi(); return !!(c.token && c.chat && c.auto); };
+const tokenValido = t => /^\d+:[A-Za-z0-9_-]+$/.test(t);
+
+async function api(token, metodo, corpo) {
+  const r = await fetch('https://api.telegram.org/bot' + token + '/' + metodo, { method: corpo ? 'POST' : 'GET', body: corpo, credentials: 'omit', referrerPolicy: 'no-referrer' });
+  let j = null; try { j = await r.json(); } catch (e) { /* risposta non JSON */ }
+  if (!j || !j.ok) { const e = new Error((j && j.description) || 'Telegram ha risposto ' + r.status); e.riprova = j && j.parameters && j.parameters.retry_after; throw e; }
+  return j.result;
+}
+const modulo = o => { const f = new FormData(); for (const k in o) f.append(k, o[k]); return f; };
+
+/** riquadro nella schermata di apertura dei file */
+function avvio() {
+  const c = leggi(), ok = !!(c.token && c.chat), x = $('#tg0testo'); if (!x) return;
+  x.innerHTML = ok ? `<b>Collegato</b> alla chat ${esc(c.chat)}${c.auto ? ': <b>backup a ogni modifica</b>' : ' (backup automatico spento)'}.`
+    : 'Collega un <b>tuo bot</b>: apri l\'ultimo backup da <b>qualsiasi computer</b> e salva lì a ogni modifica. <b>I dati vanno sui server di Telegram.</b>';
+  $('#tg0apri').hidden = !ok;
+  $('#tg0').textContent = ok ? 'Impostazioni Telegram' : 'Collega Telegram';
+}
+function pulsante() {
+  avvio();
+  const b = $('#tg'); if (!b) return;
+  b.textContent = S.errore ? '⚠ Telegram' : attivo() ? (S.ora ? 'Telegram ✓ ' + new Date(S.ora).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'Telegram: attivo') : 'Telegram';
+  b.classList.toggle('danger', !!S.errore);
+  b.title = S.errore || S.stato || 'Backup automatico su Telegram';
+  const m = $('#tgstato'); if (m) m.textContent = S.errore ? '⚠ ' + S.errore : S.stato;
+}
+
+/** manda subito il database aperto; `c` = { token, chat } */
+function invia(c) {
+  S.coda = S.coda.catch(() => {}).then(async () => {
+    // se nel frattempo qualcun altro ha mandato una versione piu' nuova, non la si scavalca
+    if (await controlla(c)) return;
+    const n = G.S.modifiche, quando = ultimaModifica(G.S.doc), persone = Object.keys(DB.people).length;
+    const { blob, nome } = await G.esporta();
+    const file = nome.replace('_mod_', '_backup_');
+    const m = await api(c.token, 'sendDocument', modulo({ chat_id: c.chat, caption: 'Backup albero genealogico · ' + persone + ' persone · ' + new Date().toLocaleString('it-IT'),
+      disable_notification: 'true', document: new File([blob], file, { type: 'application/gzip' }) }));
+    let avviso = blob.size > LIMITE ? 'Il file supera 20 MB: Telegram lo conserva ma da qui non si potrà recuperare.' : '';
+    try { await api(c.token, 'pinChatMessage', modulo({ chat_id: c.chat, message_id: m.message_id, disable_notification: 'true' })); }
+    catch (e) { avviso = 'Backup inviato ma NON fissato (' + e.message + '): il recupero automatico non lo troverà. In un gruppo rendi il bot amministratore.'; }
+    S.inviate = S.allineate = n; S.base = quando; S.ora = Date.now();
+    if (m.document) annota(m.document, quando); S.errore = avviso; S.stato = 'Ultimo backup inviato: ' + file; pulsante();
+    if (avviso) setBanner(avviso, true);
+  }).catch(e => {
+    S.errore = 'Backup su Telegram NON riuscito: ' + e.message; pulsante(); setBanner(S.errore, true);
+    if (e.riprova) { clearTimeout(S.timer); S.timer = setTimeout(manda, (e.riprova + 1) * 1000); }
+    throw e;
+  });
+  return S.coda;
+}
+function manda() { S.timer = null; if (attivo() && G.aperto() && G.S.modifiche !== S.inviate) invia(leggi()).catch(() => { /* gia' segnalato */ }); }
+/** dopo ogni modifica: un solo invio quando ci si ferma per qualche secondo */
+function programma() { if (!attivo()) return; clearTimeout(S.timer); S.timer = setTimeout(manda, ATTESA); }
+/** cambiando database */
+function azzera() { clearTimeout(S.timer); S.timer = null; S.base = null; S.allineate = 0; S.inviate = 0; S.ora = 0; S.errore = ''; S.stato = ''; pulsante(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && S.timer) { clearTimeout(S.timer); manda(); } });
+
+// ---------------------------------------------------------------- recupero
+const eGramps = d => d && /\.(gramps|gpkg|xml)$/i.test(d.file_name || '');
+const stessaChat = (chat, id) => String(chat.id) === id || (chat.username && '@' + chat.username.toLowerCase() === id.toLowerCase());
+const chiaveFile = d => d.file_unique_id || d.file_id;
+/** data dell'ultima modifica contenuta in un database */
+function ultimaModifica(doc) { let max = 0; for (const e of doc.getElementsByTagName('*')) { const c = +e.getAttribute('change'); if (c > max) max = c; } return max; }
+/** ricorda il contenuto dei file gia' visti, per non riscaricarli */
+function annota(doc, quando) { const c = leggi(); if (!c.token) return; const v = c.visti || {}; v[chiaveFile(doc)] = quando; c.visti = Object.fromEntries(Object.entries(v).slice(-60)); scrivi(c); }
+/** database Gramps presenti nella chat, dal piu' recente: fissato, mandati al bot, ultimo gia' incontrato */
+async function candidati(c) {
+  const trovati = [];
+  const chat = await api(c.token, 'getChat?chat_id=' + encodeURIComponent(c.chat));
+  const p = chat.pinned_message;
+  if (p && eGramps(p.document)) trovati.push({ doc: p.document, data: p.date });
+  try {
+    for (const u of await api(c.token, 'getUpdates?limit=100&offset=-100')) {
+      const m = u.message || u.channel_post;
+      if (m && eGramps(m.document) && stessaChat(m.chat, c.chat)) trovati.push({ doc: m.document, data: m.date });
+    }
+  } catch (e) { /* bot con webhook o altro: resta il messaggio fissato */ }
+  // Telegram tiene i messaggi per il bot solo 24 ore: l'ultimo file visto si ricorda qui
+  const s = leggi();
+  if (s.chat === c.chat && s.visto) trovati.push(s.visto);
+  trovati.sort((a, b) => b.data - a.data);
+  if (trovati[0] && s.chat === c.chat) { s.visto = trovati[0]; scrivi(s); }
+  return trovati;
+}
+const ultimo = async c => (await candidati(c))[0] || null;
+async function scaricaDa(c, t) {
+  if (t.doc.file_size > LIMITE) throw new Error('Il file supera i 20 MB che un bot può scaricare: aprilo da Telegram e caricalo a mano.');
+  const f = await api(c.token, 'getFile?file_id=' + encodeURIComponent(t.doc.file_id));
+  const r = await fetch('https://api.telegram.org/file/bot' + c.token + '/' + f.file_path, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!r.ok) throw new Error('scaricamento non riuscito (' + r.status + ')');
+  return new File([await r.blob()], t.doc.file_name);
+}
+async function recupera(c) {
+  const trovati = await candidati(c);
+  if (!trovati.length) throw new Error('In questa chat non trovo nessun database Gramps (né fissato in alto, né mandato al bot nelle ultime 24 ore).');
+  let t = null, file = null, primo = null;
+  for (const x of trovati.slice(0, 5)) {                  // il piu' recente leggibile
+    try { const f = await scaricaDa(c, x); try { await G.leggi(await f.arrayBuffer()); } catch (e) { throw new Error('«' + f.name + '» non è un database Gramps leggibile: ' + e.message); } t = x; file = f; break; }
+    catch (e) { primo = primo || e; }
+  }
+  if (!file) throw primo;
+  const domanda = 'Trovato «' + file.name + '» del ' + new Date(t.data * 1000).toLocaleString('it-IT') + '.\n\nCaricarlo?'
+    + (G.aperto() && nonSalvato() ? '\n\nATTENZIONE: le modifiche non salvate dell\'albero aperto andranno perse.' : '');
+  if (!confirm(domanda)) return false;
+  chiudiDlg();
+  await apri(file);
+  return true;
+}
+
+// ---------------------------------------------------------------- vince il piu' nuovo
+const persone = doc => new Set([...doc.getElementsByTagName('person')].map(p => p.getAttribute('handle')));
+let controllo = null;
+/** se nella chat c'e' una versione piu' nuova di quella di partenza la carica; true se l'ha fatto */
+function controlla(c) {
+  if (controllo) return controllo;
+  controllo = (async () => {
+    if (!c || !c.token || !c.chat || S.base === null || !G.aperto()) return false;
+    for (const t of (await candidati(c)).slice(0, 5)) {
+      const visti = leggi().visti || {};
+      if (chiaveFile(t.doc) in visti && visti[chiaveFile(t.doc)] <= S.base) return false;
+      if (t.doc.file_size > LIMITE) continue;
+      let file, letto;
+      try { file = await scaricaDa(c, t); letto = await G.leggi(await file.arrayBuffer()); }
+      catch (e) { continue; }                             // illeggibile: si guarda il precedente
+      const quando = ultimaModifica(letto.doc);
+      annota(t.doc, quando);
+      if (quando <= S.base) return false;
+      const mie = persone(G.S.doc), loro = persone(letto.doc);
+      if (mie.size && ![...mie].some(h => loro.has(h))) {  // un albero che non c'entra non sostituisce il tuo
+        setBanner('Nella chat Telegram c\'è un database DIVERSO più recente («' + file.name + '»): non lo carico da solo. Usa «Recupera» o «Unisci database».', true);
+        return false;
+      }
+      await vince(file, quando);
+      return true;
+    }
+    return false;
+  })().finally(() => { controllo = null; });
+  return controllo;
+}
+async function vince(file, quando) {
+  clearTimeout(S.timer); S.timer = null;
+  let mio = null;
+  if (G.S.modifiche !== S.allineate) {                    // le tue modifiche non si perdono: copia scaricata
+    const e = await G.esporta();
+    mio = new File([e.blob], e.nome.replace('_mod_', '_mia_copia_'));
+    scaricaBlob(mio, mio.name);
+  }
+  await apri(file, quando);
+  dlg('È arrivata una versione più nuova', `<p>Nella chat Telegram c'era un database <b>più recente</b> del tuo («${esc(file.name)}»): <b>ha vinto il più nuovo</b> ed è quello che vedi ora.</p>
+    ${mio ? `<p>Avevi <b>modifiche non ancora inviate</b>: le ho <b>scaricate</b> in «${esc(mio.name)}». Puoi riunirle (sui dati diversi vince il più recente e il vecchio resta in nota).</p>
+    <div class="azioni"><button type="button" class="btn" id="tgno">Tieni solo la versione nuova</button><button type="button" class="btn primary" id="tgfondi">Unisci anche le mie modifiche</button></div>`
+    : '<div class="azioni"><button type="button" class="btn primary" id="tgno">Va bene</button></div>'}`,
+  () => {
+    $('#tgno').onclick = chiudiDlg;
+    if ($('#tgfondi')) $('#tgfondi').onclick = async () => { chiudiDlg(); setView('unisci'); await aggiungiFontiUnione([mio]); };
+  });
+}
+/** apre un file arrivato da Telegram: diventa la versione di partenza */
+async function apri(file, quando) {
+  S.daChat = true;
+  try { await apriFile(file); } finally { S.daChat = false; }
+  chiudiDlg();
+  S.base = quando === undefined ? ultimaModifica(G.S.doc) : quando; S.allineate = G.S.modifiche;
+}
+/** appena aperto un file dal computer: se la chat ne ha uno piu' nuovo, vince quello */
+function aperto() {
+  if (S.daChat) return;
+  S.base = ultimaModifica(G.S.doc); S.allineate = G.S.modifiche;
+  if (attivo()) controlla(leggi()).catch(e => { S.errore = 'Non riesco a controllare la chat: ' + e.message; pulsante(); });
+}
+function sorveglia() {
+  if (!attivo() || !G.aperto() || !$('#start').hidden || document.visibilityState !== 'visible' || !$('#dlg').hidden || S.timer) return;
+  controlla(leggi()).catch(() => { /* si riprova al giro dopo */ });
+}
+setInterval(sorveglia, PERIODO);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sorveglia(); });
+
+// ---------------------------------------------------------------- maschera
+function maschera() {
+  const c = leggi(), daAvvio = !$('#start').hidden;
+  dlg('Telegram: backup e archivio', `<p>Usa una chat Telegram come <b>archivio</b> del tuo albero: <b>a ogni modifica</b> il file viene mandato lì e <b>fissato in alto</b>.</p>
+    <details class="tgaiuto" open><summary><b>Mini guida (5 passi)</b></summary><ol>
+      <li><b>Crea il bot.</b> In Telegram apri <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather ↗</a>, scrivi <b>/newbot</b>, scegli un nome: ti dà il <b>token</b>. Incollalo qui sotto.</li>
+      <li><b>Scegli la chat.</b> <em>Solo tu:</em> apri il tuo bot e scrivigli «ciao». <em>Con altri:</em> crea un gruppo e aggiungi il bot.</li>
+      <li><b>Solo per i gruppi: disattiva la privacy del bot.</b> In @BotFather: <b>/setprivacy</b> → scegli il bot → <b>Disable</b>. Poi <b>togli e rimetti</b> il bot nel gruppo e rendilo <b>amministratore</b> (per fissare i messaggi).</li>
+      <li>Premi <b>«Trova il chat id»</b>.</li>
+      <li>Lascia la spunta su «Invia un backup» e salva.</li></ol>
+      <p><b>Se nella chat c'è un file più nuovo del tuo, vince quello</b> (anche se mandato da un'altra persona): viene caricato e le tue modifiche non inviate sono scaricate come copia.</p>
+      <p>Telegram <b>non</b> mostra a un bot i messaggi di <b>altri bot</b>: di quelli vede solo il file <b>fissato in alto</b> (questo programma lo fissa sempre).</p></details>
+    <label>Token del bot<input id="tgtoken" type="password" autocomplete="off" value="${esc(c.token || '')}" placeholder="123456:ABC…"></label>
+    <label>Chat id<input id="tgchat" autocomplete="off" value="${esc(c.chat || '')}" placeholder="es. 123456789"></label>
+    <p><button type="button" class="linkino" id="tgtrova">Trova il chat id</button></p>
+    <label class="chk"><input type="checkbox" id="tgauto"${c.auto || (daAvvio && !c.token) ? ' checked' : ''}> Invia un backup <b>a ogni modifica</b></label>
+    <p class="note">⚠ Il database (<b>anche i dati di persone viventi</b>) viene inviato ai <b>server di Telegram</b>, non cifrato da questo programma: valgono le condizioni e la privacy policy di Telegram, e non ci si assume alcuna responsabilità. Token e chat id restano <b>solo in questo browser</b>.</p>
+    <p class="note" id="tgstato">${esc(S.errore || S.stato)}</p>
+    <div class="azioni"><button type="button" class="btn danger" id="tgvia">Cancella</button>${daAvvio ? '' : '<button type="button" class="btn" id="tgora">Invia ora</button>'}
+      <button type="button" class="btn" id="tgsalva">${daAvvio ? 'Collega soltanto' : 'Salva'}</button><button type="button" class="btn${daAvvio ? ' primary' : ''}" id="tgprendi">${daAvvio ? 'Collega e apri l\'ultimo backup' : '⤓ Recupera l\'ultimo file'}</button></div>`,
+  () => {
+    const no = t => { $('#derr').textContent = t; $('#derr').hidden = !t; };
+    const campi = () => {
+      const x = { token: $('#tgtoken').value.trim(), chat: $('#tgchat').value.trim(), auto: $('#tgauto').checked };
+      if (!tokenValido(x.token)) { no('Il token ha la forma 123456:ABC… (te lo dà @BotFather).'); return null; }
+      if (!x.chat) { no('Manca il chat id.'); return null; }
+      no(''); return x;
+    };
+    const lavora = async (b, fn) => { b.disabled = true; try { await fn(); } catch (e) { if ($('#derr')) no(e.message); else setBanner(e.message, true); } finally { b.disabled = false; } };
+    $('#tgsalva').onclick = () => { const x = campi(); if (!x) return; scrivi(x); S.errore = ''; chiudiDlg(); pulsante(); if (x.auto) setBanner('Backup su Telegram attivo: parte dopo ogni modifica.'); };
+    $('#tgvia').onclick = () => { try { localStorage.removeItem(K); } catch (e) {} clearTimeout(S.timer); S.errore = S.stato = ''; S.ora = 0; chiudiDlg(); pulsante(); setBanner('Token e chat id cancellati da questo browser.'); };
+    $('#tgtrova').onclick = e => lavora(e.target, async () => {
+      const token = $('#tgtoken').value.trim();
+      if (!tokenValido(token)) return no('Inserisci prima il token.');
+      const m = (await api(token, 'getUpdates?limit=100&offset=-100')).map(u => u.message || u.channel_post || (u.my_chat_member && u.my_chat_member)).filter(Boolean).pop();
+      if (!m) return no('Non trovo messaggi: scrivi qualcosa al bot e riprova.');
+      $('#tgchat').value = m.chat.id; no('');
+      let avviso = '';
+      if (m.chat.type === 'group' || m.chat.type === 'supergroup') { const io = await api(token, 'getMe'); if (!io.can_read_all_group_messages) avviso = ' ⚠ La privacy del bot è ancora ATTIVA: in @BotFather usa /setprivacy → Disable, poi togli e rimetti il bot nel gruppo (passo 3).'; }
+      $('#tgstato').textContent = avviso + ' Trovata la chat «' + (m.chat.title || [m.chat.first_name, m.chat.last_name].filter(Boolean).join(' ') || m.chat.username || m.chat.id) + '». Controlla che sia quella giusta.';
+    });
+    if ($('#tgora')) $('#tgora').onclick = e => lavora(e.target, async () => { const x = campi(); if (!x) return; scrivi(x); await invia(x); });
+    $('#tgprendi').onclick = e => lavora(e.target, async () => { const x = campi(); if (!x) return; scrivi(x); await recupera(x); });
+  });
+}
+
+/** dalla schermata iniziale, gia' collegati: un clic solo */
+async function apriUltimo() {
+  const b = $('#tg0apri'), m = $('#startmsg'); b.disabled = true; m.textContent = 'Cerco su Telegram…';
+  try { await recupera(leggi()); if (!$('#start').hidden) m.textContent = ''; }
+  catch (e) { m.textContent = e.message; }
+  finally { b.disabled = false; }
+}
+
+const collegato = () => { const c = leggi(); if (!c.token || !c.chat) throw new Error('Telegram non è collegato: l\'utente deve farlo dal pulsante Telegram.'); return c; };
+async function inviaOra() { await invia(collegato()); if (S.errore) throw new Error(S.errore); return { ok: true, stato: S.stato }; }
+async function recuperaCollegato() { const t = await ultimo(collegato()); if (!t) throw new Error('Nessun database nella chat.'); const c = collegato(); await apri(await scaricaDa(c, t)); return { caricato: G.S.nomeFile }; }
+
+return { inviaOra, recuperaCollegato, apriUltimo, aperto, controlla, sorveglia, maschera, programma, azzera, pulsante, recupera, ultimo, attivo, S };
+})();

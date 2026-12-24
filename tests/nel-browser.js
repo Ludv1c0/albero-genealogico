@@ -232,6 +232,133 @@
       window.fetch = vero; localStorage.removeItem('albero-ai'); localStorage.removeItem('albero-ai-chat'); AI.azzera();
     }
 
+    // ---- backup su Telegram (finto server)
+    {
+      const vero = window.fetch, veroConfirm = window.confirm, chiamate = [];
+      let fissato = null, spedito = null, guasto = false, numero = 0;
+      const si = r => new Response(JSON.stringify({ ok: true, result: r }), { status: 200 });
+      window.fetch = async (url, o) => {
+        chiamate.push(url);
+        if (/\/file\/bot/.test(url)) return new Response(spedito);
+        const metodo = url.split('/').pop().split('?')[0];
+        if (guasto) return new Response(JSON.stringify({ ok: false, description: 'chat not found' }), { status: 400 });
+        if (metodo === 'sendDocument') { spedito = o.body.get('document'); return si({ message_id: 7, document: { file_unique_id: 'u' + (++numero), file_id: 'f' + numero, file_name: spedito.name } }); }
+        if (metodo === 'pinChatMessage') { fissato = { date: 1790000000, document: { file_unique_id: 'u' + numero, file_id: 'f1', file_name: spedito.name, file_size: spedito.size } }; return si(true); }
+        if (metodo === 'getChat') return si({ id: 5, pinned_message: fissato });
+        if (metodo === 'getUpdates') return si([{ message: { chat: { id: 5, first_name: 'Io' }, date: 1700000000, text: 'ciao' } }]);
+        if (metodo === 'getFile') return si({ file_path: 'documents/file_1' });
+        return si(true);
+      };
+      const $id = i => document.getElementById(i), un = ms => new Promise(r => setTimeout(r, ms));
+      localStorage.removeItem('albero-telegram');
+      await Albero.carica(bytes(DATI).buffer, 'prova.gramps'); chiudiDlg(); TG.azzera();
+      api('nuova_persona', { dati: nuova('SenzaTelegram', 'F') }); await un(9000);
+      t('senza impostazioni non contatta Telegram', !chiamate.length, chiamate);
+      $id('tg').click(); $id('tgtoken').value = '123:abc'; $id('tgtrova').click(); await un(200);
+      t('trova il chat id', $id('tgchat').value === '5', $id('tgchat').value);
+      $id('tgauto').checked = true; $id('tgsalva').click();
+      api('nuova_persona', { dati: nuova('Uno', 'F') }); api('nuova_persona', { dati: nuova('Ultima', 'F') }); await un(10000);
+      t('dopo le modifiche un solo backup, fissato in alto', chiamate.filter(u => /sendDocument/.test(u)).length === 1 && !!fissato && /_backup_.*\.gramps$/.test(spedito.name), chiamate.map(u => u.split('/').pop()));
+      t('il file inviato contiene le modifiche e non il token', await (async () => { const x = new TextDecoder().decode(await new Response(spedito.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return x.includes('Ultima') && !x.includes('123:abc'); })());
+      window.confirm = () => true;
+      await Albero.carica(bytes(DATI).buffer, 'vecchio.gramps'); chiudiDlg();
+      await TG.recupera({ token: '123:abc', chat: '5' }); await un(300); chiudiDlg();
+      t('recupera e carica l\'ultimo backup', Object.values(DB.people).some(p => p.n === 'Ultima') && /_backup_/.test(G.S.nomeFile), G.S.nomeFile);
+      spedito = new File(['non un albero'], 'rotto.gramps'); fissato.document.file_name = 'rotto.gramps';
+      let msg = ''; try { await TG.recupera({ token: '123:abc', chat: '5' }); } catch (e) { msg = e.message; }
+      t('un file non valido non viene caricato', /non è un database/.test(msg) && /_backup_/.test(G.S.nomeFile), msg);
+      fissato = null; { const x = JSON.parse(localStorage.getItem('albero-telegram') || '{}'); delete x.visto; localStorage.setItem('albero-telegram', JSON.stringify(x)); } msg = ''; try { await TG.recupera({ token: '123:abc', chat: '5' }); } catch (e) { msg = e.message; }
+      t('se non c\'è nulla lo dice', /non trovo/.test(msg), msg);
+      guasto = true; api('nuova_persona', { dati: nuova('Persa', 'F') }); await un(10000);
+      t('se l\'invio fallisce lo dice', /NON riuscito/.test($id('banner').textContent) && /⚠/.test($id('tg').textContent));
+      // dalla pagina di apertura dei file
+      guasto = false; localStorage.removeItem('albero-telegram'); chiudiDlg(); await schermataIniziale();
+      t('riquadro Telegram nella pagina di apertura', /Collega un tuo bot/.test($id('tg0testo').textContent) && $id('tg0apri').hidden);
+      spedito = new File([bytes(DATI)], 'daltelegram.gramps'); fissato = { date: 1790000000, document: { file_id: 'f2', file_name: 'daltelegram.gramps', file_size: spedito.size } };
+      $id('tg0').click(); $id('tgtoken').value = '123:abc'; $id('tgchat').value = '5';
+      t('dall\'avvio: backup proposto attivo, niente «Invia ora»', $id('tgauto').checked && !$id('tgora'));
+      $id('tgprendi').click(); await un(600); chiudiDlg();
+      t('collega e apre in un colpo', !$id('app').hidden && G.S.nomeFile === 'daltelegram.gramps' && TG.attivo(), G.S.nomeFile);
+      await schermataIniziale();
+      t('poi basta un clic', !$id('tg0apri').hidden && /Collegato/.test($id('tg0testo').textContent));
+      $id('tg0apri').click(); await un(600); chiudiDlg();
+      t('apre l\'ultimo backup', !$id('app').hidden && G.S.nomeFile === 'daltelegram.gramps');
+      // ---- vince il piu' nuovo
+      chiudiDlg(); localStorage.removeItem('albero-telegram'); localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));
+      const copie = [], veroScarica = window.scaricaBlob; window.scaricaBlob = (b, n) => copie.push(n);
+      const versione = async (nomePersona, spostamento) => {
+        await G.apri(bytes(DATI).buffer, 'prova.gramps');
+        let xml = G.xml();
+        const p = G.S.doc.getElementsByTagName('person')[0].getAttribute('handle');
+        xml = xml.replace(new RegExp('(handle="' + p + '"[^>]*change=")\\d+'), '$1' + (Math.floor(Date.now() / 1000) + spostamento)).replace('</people>', '<person handle="_altro' + nomePersona + '" change="' + (Math.floor(Date.now() / 1000) + spostamento) + '" id="I9' + Math.abs(spostamento) + '"><gender>F</gender><name type="Birth Name"><first>' + nomePersona + '</first></name></person></people>');
+        return new File([xml], nomePersona + '.gramps');
+      };
+      const nuovoFile = await versione('DaAltri', 100000), vecchioFile = await versione('Vecchia', -999999999);
+      const metti = (f, u) => { spedito = f; fissato = { date: 1790000000 + u, document: { file_unique_id: 'x' + u, file_id: 'x' + u, file_name: f.name, file_size: f.size } }; };
+      const nomi = () => Object.values(DB.people).map(p => p.n);
+      fissato = null; await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(300); chiudiDlg();
+      metti(vecchioFile, 1); await TG.controlla({ token: '123:abc', chat: '5' });
+      t('un file più vecchio nella chat non sostituisce', !nomi().includes('Vecchia') && G.S.nomeFile === 'locale.gramps', G.S.nomeFile);
+      metti(nuovoFile, 2); await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(500);
+      t('all\'apertura vince il più nuovo della chat', nomi().includes('DaAltri') && G.S.nomeFile === 'DaAltri.gramps' && /più recente/.test($id('dlg').textContent) && !copie.length, G.S.nomeFile);
+      chiudiDlg();
+      // qualcun altro manda una versione mentre io ho una modifica da inviare
+      fissato = null; localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));
+      await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(500); chiudiDlg();
+      const inviiPrima = chiamate.filter(u => /sendDocument/.test(u)).length;
+      api('nuova_persona', { dati: nuova('MiaModifica', 'F') });
+      metti(await (async () => { const f = nuovoFile; return f; })(), 3); await un(10000);
+      t('il mio invio non scavalca la versione più nuova', chiamate.filter(u => /sendDocument/.test(u)).length === inviiPrima && nomi().includes('DaAltri'), nomi().slice(-3));
+      t('le mie modifiche sono scaricate come copia', copie.length === 1 && /mia_copia/.test(copie[0]) && !!$id('tgfondi'), copie);
+      $id('tgfondi').click(); await un(400);
+      t('e si possono riunire', VIEW === 'unisci' && /mia_copia/.test($id('main').textContent));
+      metti(await versione('Estranea', 5), 9);
+      spedito = new File([(await spedito.text()).replace(/handle="_/g, 'handle="_z').replace(/hlink="_/g, 'hlink="_z').replace(/change="\d+"/g, 'change="' + (Math.floor(Date.now() / 1000) + 200000) + '"')], 'estraneo.gramps');
+      await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(500);
+      t('un albero estraneo non sostituisce il mio', G.S.nomeFile === 'locale.gramps' && /DIVERSO/.test($id('banner').textContent), G.S.nomeFile);
+      chiudiDlg(); window.scaricaBlob = veroScarica;
+      window.fetch = vero; window.confirm = veroConfirm; localStorage.removeItem('albero-telegram'); TG.azzera();
+    }
+
+    // ---- collegamenti al Portale Antenati
+    {
+      await Albero.carica(bytes(DATI).buffer, 'prova.gramps'); chiudiDlg();
+      const id = api('nuova_persona', { dati: nuova('Cesare', 'M') }).id;
+      api('salva_evento', { id, tipo: 'Birth', data: { anno: 1884 }, luogo: 'Brescia (BS), Italia' });
+      const l = linkRicerca(id).filter(x => /antenati/.test(x.url)).map(x => x.url);
+      t('Antenati precompilato: nome, località e registri dell\'anno', l.length === 3 && /search-nominative\/\?(cognome=[^&]*&)?nome=Cesare/.test(l[0]) && /localita=Brescia$/.test(l[1]) && /search-registry\/\?localita=Brescia&anno=1884$/.test(l[2]), l);
+    }
+
+    // ---- l'assistente puo' fare cio' che fa l'utente
+    {
+      await Albero.carica(bytes(DATI).buffer, 'prova.gramps'); chiudiDlg(); localStorage.removeItem('albero-telegram');
+      const aperte = [], vo = window.open; window.open = u => { aperte.push(u); return {}; };
+      const id = api('nuova_persona', { dati: nuova('Agente', 'M') }).id;
+      api('modifica_persona', { id, cognome: 'Prova', titolo: 'dott.' });
+      t('apre una ricerca', api('apri_ricerca', { id, portale: 'Ellis' }).aperta === 'Ellis Island' && /statueofliberty.*first_name=Agente&last_name=Prova/.test(aperte[0]), aperte);
+      const cisei = linkRicerca(id).find(l => l.nome === 'CISEI');
+      t('CISEI con modulo già compilato', cisei.campi.input_cognome === 'Prova' && /name="input_cognome" value="Prova"/.test(bloccoRicerca(DB.people[id])));
+      window.open = () => null; t('se il browser blocca, lo dice', api('apri_ricerca', { id, portale: 'Google' }).aperta === false); window.open = vo;
+      const c = api('aggiungi_parente', { id, legame: 'partner', nuova: nuova('Sposa', 'F') }).id, f = DB.people[id].fs[0];
+      api('evento_famiglia', { famiglia_id: f, tipo: 'Marriage', data: { anno: 1900 }, luogo: 'Lodi' }); api('imposta_unione', { famiglia_id: f, unione: 'Married' });
+      t('matrimonio e tipo di unione', api('famiglia', { famiglia_id: f }).unione === 'Married' && api('famiglia', { famiglia_id: f }).eventi.length === 1);
+      api('elimina_evento', { famiglia_id: f, evento_id: api('famiglia', { famiglia_id: f }).eventi[0].evento_id });
+      t('toglie un evento', !api('famiglia', { famiglia_id: f }).eventi.length);
+      const fg = api('aggiungi_parente', { id, legame: 'figlio', nuova: nuova('Figlio', 'M') }).id;
+      api('relazione_figlio', { famiglia_id: DB.people[fg].fc[0], figlio_id: fg, verso_padre: 'Adopted' });
+      t('figlio adottivo', DB.families[DB.people[fg].fc[0]].figli[fg].frel === 'Adopted');
+      api('aggiungi_nota', { id, testo: 'uno' }); api('modifica_nota', { id, nota_id: api('persona', { id }).note[0].nota_id, testo: 'due' });
+      api('imposta_attributi', { id, attributi: [{ tipo: 'Soprannome', val: 'x' }] }); api('imposta_indirizzi_web', { id, indirizzi: [{ href: 'https://esempio.it' }] });
+      const p = api('persona', { id }); t('note, attributi, indirizzi, titolo', p.note[0].testo === 'due' && p.attributi.length === 1 && p.indirizzi_web.length === 1 && p.titolo === 'dott.', p);
+      t('XML leggibile e riscrivibile', (api('modifica_xml', { id, xml: api('leggi_xml', { id }).xml.replace('due', 'due') }), true));
+      const l = api('luoghi', { testo: 'Lodi' })[0]; api('modifica_luogo', { id: l.id, lat: '45.3', lon: '9.5' }); t('modifica un luogo', DB.places[l.id].lat === 45.3);
+      api('cambia_vista', { vista: 'antenati' }); api('opzioni_albero', { generazioni: 3, colora_rami: false }); t('cambia vista e opzioni', VIEW === 'antenati' && OPZ.generazioni === 3 && !OPZ.colori);
+      api('opzioni_albero', { generazioni: 6, colora_rami: true }); api('deseleziona'); t('deseleziona', deselezionato()); api('mostra', { id });
+      t('Telegram non collegato: lo dice', await api('telegram_invia').then(() => false, e => /non è collegato/.test(e.message)));
+      t('azioni delicate chiedono conferma', ['apri_ricerca', 'scarica_file', 'telegram_recupera', 'unione_esegui'].every(n => Albero.elenco().find(x => x.nome === n).conferma) && ['elimina_evento', 'modifica_xml', 'sostituisci_persona'].every(n => Albero.elenco().find(x => x.nome === n).distruttivo));
+      t('unione senza file: lo spiega', /Nessun file/.test(api('unione_stato').nota));
+    }
+
     // ---- pacchetto .gpkg: i media restano
     await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');
     api('nuova_persona', { dati: nuova('NelPacchetto', 'M') });

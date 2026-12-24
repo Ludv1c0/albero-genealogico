@@ -25,7 +25,7 @@ try {
   const sistema = v => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: v }] });
   const foto = async n => { await dorme(250); writeFileSync(path.join(out, n + '.png'), Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64')); };
   const tasto = async k => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k }); };
-  const clic = async sel => { const p = await val(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 }); await dorme(200); };
+  const clic = async sel => { await val(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest'})`); const p = await val(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 }); await dorme(200); };
   await send('Page.enable'); await misura(1440, 780); await sistema('light');
   await send('Page.navigate', { url: 'file://' + path.join(radice, 'albero-genealogico.html') });
   await dorme(1500);
@@ -189,6 +189,15 @@ try {
   t('tocco prolungato: stesso menu, senza selezionare', await val(`!!document.getElementById('ctx') && MENU_PID==='${tpid}' && FOCUS==='${sel_}'`), await val(`[!!document.getElementById('ctx'), MENU_PID, FOCUS]`));
   await val(`chiudiMenu(); 1`);
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+  // scheda laterale: la prima parte resta ferma mentre il resto scorre
+  for (const [w, h] of [[1440, 780], [1280, 620], [390, 780]]) {
+    await misura(w, h); await val(`SCHEDA_APERTA=${w < 700}; setView('nuclei'); centra(ME); setBanner(''); 1`); await dorme(150);
+    const f = await val(`(()=>{const s=document.getElementById('side'), x=document.querySelector('.person .fissa'), g=document.querySelector('.person .grp'); const prima=x.getBoundingClientRect().top, gp=g.getBoundingClientRect().top; s.scrollTop=400; const r=x.getBoundingClientRect(), sr=s.getBoundingClientRect(); return {prima, dopo:r.top, alto:Math.round(r.height), pannello:Math.round(sr.height), scorso:gp-g.getBoundingClientRect().top}})()`);
+    t(`${w}x${h}: intestazione della scheda ferma, il resto scorre`, f.scorso > 100 && f.dopo >= f.prima - 70 && f.dopo > 0 && f.pannello - f.alto > 120, f);
+    await foto(`scheda-${w}x${h}`); await val(`document.getElementById('side').scrollTop=0; SCHEDA_APERTA=false; 1`);
+  }
+  await misura(1440, 780);
 
   // rami colorati
   await val(`localStorage.removeItem('albero-opzioni'); OPZ.colori=true; OPZ.generazioni=6; setView('nuclei'); centra(ME); setBanner(''); 1`); await dorme(150);

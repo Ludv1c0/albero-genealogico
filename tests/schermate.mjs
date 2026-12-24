@@ -46,5 +46,10 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 2, mobile: true });
   await val(`chiudiMenu();centra(ME);setBanner('');1`);
   await foto('13-telefono');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await val(`applicaTema('light');setView('nuclei');centra(ME);setBanner('');localStorage.removeItem('albero-telegram');TG.maschera();1`);
+  await foto('15-telegram');
+  await val(`chiudiDlg();document.querySelector('#side .ricerca').open=true;document.querySelector('#side .ricerca').scrollIntoView({block:'start'});setBanner('');1`);
+  await foto('16-ricerche');
   ws.close(); console.log('ok');
 } finally { chrome.kill(); }

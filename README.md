@@ -55,6 +55,9 @@ aiuto, non una garanzia.**
 | ![Assistente](docs/img/10-assistente.png) Assistente AI | ![Modalità scura](docs/img/11-scura.png) Modalità scura |
 | ![Menu col tasto destro](docs/img/12-menu.png) Menu col tasto destro | <img src="docs/img/13-telefono.png" width="300" alt="Su telefono"> Su telefono |
 
+| ![Telegram](docs/img/15-telegram.png) Telegram | ![Ricerche online](docs/img/16-ricerche.png) Ricerche online |
+|---|---|
+
 ## Le viste
 - **Nuclei familiari**: antenati, fratelli, cugini e discendenti, con le coppie affiancate.
 - **Antenati**: tavola orizzontale da sinistra a destra. **Ventaglio**: a raggiera.
@@ -121,11 +124,12 @@ emergenza nel browser, file che scarichi o scegli. Escono dal computer solo se l
 | Azione tua | Cosa esce | Verso chi |
 |---|---|---|
 | Configuri e usi l'**assistente AI** (non locale) | ciò che chiedi e i dati che l'assistente legge | il servizio che hai scritto |
-| Clicchi un collegamento di **ricerca online** | nome, cognome, anno di nascita | quel sito |
+| Colleghi **Telegram** e attivi il backup | **il database intero** | i server di Telegram |
+| Clicchi un collegamento di **ricerca online** | nome, cognome e, secondo il sito, anno e luogo (anche se li apre l'assistente, dopo conferma) | quel sito |
 | Clicchi un collegamento web salvato in una scheda | la visita alla pagina | quel sito |
 | Salvi il file in una cartella sincronizzata (iCloud, Drive, OneDrive…) | il file intero | quel servizio |
 
-Con un assistente su `localhost` anche l'AI resta sul computer. Senza assistente e senza clic sui
+Con un assistente su `localhost` anche l'AI resta sul computer. Senza assistente, senza Telegram e senza clic sui
 collegamenti, verificato con `node tests/rete.mjs <file.gramps>`: nessuna richiesta di rete.
 
 ## Modalità scura e preferenze
@@ -160,6 +164,66 @@ Nella scheda: **Cerca online questa persona** (FamilySearch, Portale Antenati, G
 Find a Grave, Ancestry, MyHeritage, Cognomix, Google). Sono collegamenti: non parte nulla
 finché non clicchi, e al sito arrivano nome, cognome e anno.
 
+## Backup su Telegram (facoltativo)
+
+Con un **tuo bot** e un **chat id**, a **ogni modifica** il database viene inviato come file nella
+chat (un solo invio, pochi secondi dopo l'ultima modifica) e **fissato in alto**.
+
+**Mini guida** (è anche dentro il programma, nel pulsante **Telegram**):
+
+1. **Crea il bot.** Scrivi `/newbot` a [@BotFather](https://t.me/BotFather): ti dà il **token**.
+2. **Scegli la chat.** Solo per te: apri il tuo bot e scrivigli «ciao». Con altre persone: crea un
+   gruppo e aggiungi il bot.
+3. **Nei gruppi disattiva la privacy del bot:** in @BotFather `/setprivacy` → il tuo bot → **Disable**,
+   poi **togli e rimetti** il bot nel gruppo e rendilo **amministratore** (serve per fissare i messaggi).
+4. Nel programma premi **Telegram**, incolla il token e premi **«Trova il chat id»**.
+5. Attiva il backup e salva. Con **«Invia ora»** provi subito.
+
+**Vince il più nuovo.** Se nella chat (con il bot, in un gruppo o in un canale) compare un database con
+modifiche **successive** alla versione da cui stai lavorando, **viene caricato quello**, anche se
+l'ha mandato un'altra persona, e il tuo invio non lo scavalca. Il controllo avviene all'apertura, prima
+di ogni invio e ogni minuto a pagina visibile. Se avevi modifiche non inviate vengono **scaricate come
+copia** e puoi **riunirle** (scheda «Unisci database»). «Più nuovo» si giudica dalle date di modifica
+**dentro il file**, non da quando è stato spedito. Un database che non ha nessuna persona in comune col
+tuo **non** lo sostituisce: vieni solo avvisato. I file nella chat non vengono cancellati.
+
+> Telegram **non consegna a un bot i messaggi di altri bot**: i loro file si vedono solo se sono il
+> messaggio **fissato in alto** (questo programma fissa sempre i suoi).
+
+**Come archivio, dalla pagina di apertura.** Nel riquadro **③** puoi collegare Telegram prima di aprire
+qualsiasi file: **«Collega e apri l'ultimo backup»** carica l'albero e da lì salva a ogni modifica.
+Una volta collegato basta **«⤓ Apri l'ultimo backup da Telegram»**. Su un altro computer o browser
+si reinseriscono token e chat id.
+
+**Recuperare.** **«⤓ Recupera l'ultimo file»** (o il riquadro ③) prende il database Gramps più recente, ti mostra nome e data e lo carica solo se confermi e
+se è un file Gramps valido. Cerca **il messaggio fissato** e i file che hai mandato al bot nelle
+**ultime 24 ore**: un bot non può rileggere il resto della cronologia. Non togliere quindi il fissaggio
+all'ultimo backup.
+
+> ⚠️ Il database, **compresi i dati di persone viventi**, va sui **server di Telegram** senza cifratura
+> aggiunta da questo programma: valgono le condizioni e la privacy policy di Telegram, e non ci si
+> assume alcuna responsabilità. Chi ha il **token** può usare il tuo bot e leggere i file fissati:
+> non condividerlo. Token e chat id restano nel browser e si cancellano con «Cancella».
+> Il recupero funziona fino a **20 MB**. Chiudendo subito la pagina l'ultimo invio può non partire.
+> **Provato solo con un server finto**, non ancora con un bot vero.
+
+## Portale Antenati
+
+In **«Cerca online questa persona»** i collegamenti al
+[Portale Antenati](https://antenati.cultura.gov.it) arrivano **già compilati**: ricerca per **nome e
+cognome**, per nome **nella località di nascita** e nei **registri** di quel comune per l'anno di
+nascita, matrimonio o morte (1800–1950, quando il luogo è indicato). Provati il 24/12/2026. Il portale
+ignora gli intervalli di anni e non ha tutti i registri online: se non trova nulla, prova senza località.
+
+## Altri archivi
+
+**Ellis Island** (nome già scritto, poi premi *Search*) e **CISEI**, emigranti italiani (risultati
+diretti), oltre a FamilySearch, Geneanet, Find a Grave, Ancestry, MyHeritage, Cognomix e Google.
+
+## Scheda della persona
+
+La parte in alto (chi è selezionato, sesso, nome, date, pulsanti) **resta ferma** mentre il resto scorre.
+
 ## Assistente AI (facoltativo, bolla ✨)
 
 > ⚠️ **L'assistente non è ancora stato provato con un modello AI vero.** È stato verificato solo
@@ -167,8 +231,12 @@ finché non clicchi, e al sito arrivano nome, cognome e anno.
 > modello reale capisca le richieste e scelga i comandi giusti **non è stato testato**: controlla
 > ogni proposta prima di approvarla e tieni una copia del file.
 
-**Cosa può fare:** cercare persone, leggere schede e parentele, trovare buchi e rami, aggiungere,
-collegare e modificare persone ed eventi, annullare. Agisce sull'**albero che hai aperto**, con
+**Cosa può fare:** quasi tutto quello che fai tu. Cercare persone e parentele, aggiungere, collegare e
+modificare persone, eventi, matrimoni, note, attributi, luoghi; annullare e ripetere; cambiare vista
+e opzioni; **aprire le ricerche online**; scaricare file, immagini e CSV; inviare o recuperare da
+Telegram; guidare l'**unione** dei database. **Chiede sempre conferma** prima di cancellare, di
+aprire un sito, di scaricare o di usare Telegram. Non può scegliere file dal tuo computer, non vede
+i risultati dei siti che apre, non tocca chiavi e impostazioni. Agisce sull'**albero che hai aperto**, con
 gli stessi comandi del programma; non legge altri file del computer. Le modifiche finiscono nel
 file Gramps quando lo scarichi (o subito, se hai scelto il file per il salvataggio automatico).
 

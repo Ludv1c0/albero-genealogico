@@ -145,6 +145,7 @@ function dlgGuida() {
   const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
   dlg('Come si usa', t('Muoversi nell\'albero', [
     ['Assistente ✨', '<b>＋</b> nuova chat, <b>🕘</b> conversazioni precedenti (le ultime 10, solo in questo browser), <b>⚙</b> impostazioni con <b>elenco dei modelli</b>'],
+    ['Telegram', 'con un <b>tuo bot</b> e un <b>chat id</b>: <b>backup a ogni modifica</b> e pulsante <b>«Recupera l\'ultimo file»</b>. I dati vanno sui server di Telegram'],
     ['Unisci database', 'unisce anche database <b>di persone diverse</b>: ti propone <b>chi corrisponde a chi</b> con una percentuale, confermi un aggancio e i parenti seguono. Sui dati diversi scegli tu o attivi la <b>scelta automatica</b>. Il valore scartato resta in una nota <b>«prima era…»</b>. Nasce un <b>nuovo file</b>'],
     ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
     ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],
@@ -203,6 +204,7 @@ function dopoModifica(label) {
   if (SALVA.auto) SALVA.timer = setTimeout(() => scriviAuto().catch(() => {}), 600);   // l'errore lo mostra guastoAuto
   if ((!SALVA.auto || SALVA.errore) && SALVA.ogni10 && G.S.modifiche - SALVA.ultimaCopia >= 10) scarica();
   setBanner(label + '.');
+  TG.programma();
 }
 
 // ---------------------------------------------------------------- apertura e chiusura
@@ -211,7 +213,7 @@ function mostraApp() {
   AI.azzera(); $('#aib0').hidden = false;
   ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
   $('#nomefile').textContent = G.S.nomeFile;
-  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione();
+  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione(); TG.azzera();
   aggiorna(); statoSalvataggio();
 }
 async function apriFile(f, scrivibile) {
@@ -228,12 +230,13 @@ async function apriFile(f, scrivibile) {
       setBanner('Caricato «' + f.name + '». Il file non viene modificato. Doppio clic su una persona per aprire i suoi rami; il resto è in «? Guida».');
       proponiAuto();
     }
+    TG.aperto();
   } catch (e) {
     m.textContent = 'Non riesco a leggere il file: ' + e.message + ' Servono .gramps, .gpkg o XML di Gramps (in Gramps: Albero genealogico → Esporta).';
   }
 }
 async function schermataIniziale() {
-  $('#app').hidden = true; $('#start').hidden = false;
+  $('#app').hidden = true; $('#start').hidden = false; TG.pulsante();
   // RECUPERO DI EMERGENZA: volutamente piccolo e scoraggiato. La memoria del browser si
   // svuota facilmente (pulizia dati, navigazione privata, spazio): non è un salvataggio.
   const b = await leggiBozza(), r = $('#riprendi');
@@ -282,6 +285,7 @@ function avvio() {
   applicaTema(salvato);
   $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
   $('#guida').onclick = dlgGuida; $('#guida0').onclick = dlgGuida;
+  $('#tg').onclick = TG.maschera; $('#tg0').onclick = TG.maschera; $('#tg0apri').onclick = TG.apriUltimo; TG.pulsante();
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || $('#app').hidden || !$('#dlg').hidden || !$('#aip').hidden) return;
     if (e.target.matches && e.target.matches('input,textarea,select')) return;

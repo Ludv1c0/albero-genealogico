@@ -84,9 +84,9 @@ function viewUnisci() {
   return `<section class="card sec un scroll"><h2>Unisci database</h2>${corpo}</section>`;
 }
 
-async function eseguiUnione() {
+async function eseguiUnione(giaConfermata) {
   const domanda = 'Creare il nuovo database unendo ' + UN.fonti.length + ' file all’albero aperto?' + (UN.auto ? '\n\nATTENZIONE: con la scelta automatica NON controlli i singoli casi. Agganci e dati possono essere sbagliati.' : '');
-  if (!confirm(domanda)) return;
+  if (giaConfermata !== true && !confirm(domanda)) return;
   try {
     const nomi = UN.fonti.map(f => f.nome).join(', ');
     const esito = G.tx('unione con ' + nomi, () => UNIONE.fondi(G.S.doc, UN.fonti, UN));
@@ -128,5 +128,5 @@ function afterUnisci() {
     if (a.checked && !confirm('Scelta automatica: vengono agganciate senza chiedertelo le persone che corrispondono almeno al 75% (e i loro parenti), e per ogni dato diverso vince la scheda modificata più di recente.\n\nLa data di modifica vale per la scheda intera: il dato più recente NON è per forza quello giusto. I valori scartati restano in nota.\n\nAttivare?')) { a.checked = false; return; }
     UN.auto = a.checked; render();
   };
-  const v = $('#unvai'); if (v) v.onclick = eseguiUnione;
+  const v = $('#unvai'); if (v) v.onclick = () => eseguiUnione();
 }

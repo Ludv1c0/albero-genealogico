@@ -61,7 +61,7 @@ function lega(pid, k, altro, x) {
 }
 
 const C = {};
-function comando(nome, descrizione, parametri, fn, opz) { C[nome] = Object.assign({ nome, descrizione, parametri, fn, scrive: false, distruttivo: false }, opz); }
+function comando(nome, descrizione, parametri, fn, opz) { C[nome] = Object.assign({ nome, descrizione, parametri, fn, scrive: false, distruttivo: false, conferma: false }, opz); }
 const W = { scrive: true };
 
 comando('info', 'Riepilogo del database: numero di persone, famiglie, rami e persona di riferimento (principale).', obj({}), () => ({
@@ -73,8 +73,8 @@ comando('cerca_persone', 'Cerca persone per nome, cognome, soprannome, luogo, an
 });
 comando('persona', 'Scheda completa di una persona: eventi, note, attributi, genitori, partner, figli, fratelli, famiglie.', obj({ id: S('id persona, es. I0001') }, ['id']), a => {
   const p = serve(a.id);
-  return Object.assign(breve(a.id), { soprannome: p.nick || null, altri_nomi: p.alt, eventi: p.ev.map(e => ({ tipo: e.tipo, data: fmtDate(e), luogo: placeName(e.p), descrizione: e.desc })),
-    note: p.note.map(n => n.testo), attributi: p.attr, genitori: parentsOf(a.id).map(breve), partner: spousesOf(a.id).map(breve), figli: childrenOf(a.id).map(breve), fratelli: siblingsOf(a.id).map(breve),
+  return Object.assign(breve(a.id), { soprannome: p.nick || null, altri_nomi: p.alt, titolo: p.titolo || null, suffisso: p.suffisso || null, eventi: p.ev.map(e => ({ evento_id: e.id, tipo: e.tipo, data: fmtDate(e), luogo: placeName(e.p), descrizione: e.desc })),
+    note: p.note.map(n => ({ nota_id: n.id, testo: n.testo })), attributi: p.attr, indirizzi_web: p.url, genitori: parentsOf(a.id).map(breve), partner: spousesOf(a.id).map(breve), figli: childrenOf(a.id).map(breve), fratelli: siblingsOf(a.id).map(breve),
     famiglie_di_origine: p.fc, famiglie_proprie: p.fs });
 });
 comando('parentela', 'Grado di parentela tra due persone (che cosa è b per a).', obj({ a: S('id'), b: S('id') }, ['a', 'b']), x => { serve(x.a); serve(x.b); const r = relate(x.a, x.b); return { risposta: r.text, grado_civile: r.grado || null }; });
@@ -83,7 +83,7 @@ comando('relazioni', 'Tutte le relazioni di una persona con le altre (sangue, af
   return tutteLeRelazioni(a.id).filter(r => a.tipo ? r.tipo === a.tipo : r.tipo !== 'nessuno').slice(0, 150).map(r => ({ id: r.id, nome: fullName(P(r.id)), tipo: r.tipo, relazione: r.relazione, grado: r.grado || null }));
 });
 comando('persona_principale', 'Imposta la persona principale dell\'albero.', obj({ id: S('') }, ['id']), a => { serve(a.id); G.op.predefinita(a.id); ME = a.id; FOCUS = CENTRO = a.id; VB = null; ULTIMA_CHIAVE = ''; return { id: a.id }; }, W);
-comando('cerca_online', 'Collegamenti di ricerca pubblica (FamilySearch, Antenati, ecc.) da proporre all\'utente. Non esegue la ricerca.', obj({ id: S('') }, ['id']), a => { serve(a.id); return linkRicerca(a.id); });
+comando('cerca_online', 'Elenca le ricerche online disponibili per una persona (FamilySearch, Antenati, Ellis Island, CISEI, ecc.). Per aprirne una usa apri_ricerca.', obj({ id: S('') }, ['id']), a => { serve(a.id); return linkRicerca(a.id); });
 comando('buchi', 'Persone a cui manca padre o madre (le caselle tratteggiate).', obj({ id: S('limita agli antenati di questa persona') }), a => {
   const ids = a.id ? [...antenatiSet(serve(a.id).id, 40)] : Object.keys(DB.people);
   return ids.map(i => { const f = DB.people[i].fc.map(F); const m = [!f.some(x => x.f) && 'padre', !f.some(x => x.m) && 'madre'].filter(Boolean); return m.length ? { id: i, nome: fullName(DB.people[i]), manca: m } : null; }).filter(Boolean).slice(0, 100);
@@ -112,9 +112,9 @@ comando('inserisci_genitore', 'Riempie il posto vuoto di padre o madre in una fa
   if (a.famiglia_id) G.op.genitoreInFamiglia(a.famiglia_id, id, a.ruolo); else G.op.genitore(a.figlio_id, id, a.ruolo);
   return { id };
 }, W);
-comando('modifica_persona', 'Cambia nome, cognome, sesso o soprannome (solo i campi indicati).', obj({ id: S(''), nome: S(''), cognome: S(''), sesso: S('', { enum: ['M','F','U','X'] }), soprannome: S('') }, ['id']), a => {
+comando('modifica_persona', 'Cambia nome, cognome, sesso, soprannome, titolo, suffisso o nome usato (solo i campi indicati).', obj({ id: S(''), nome: S(''), cognome: S(''), sesso: S('', { enum: ['M','F','U','X'] }), soprannome: S(''), titolo: S(''), suffisso: S(''), nome_usato: S('') }, ['id']), a => {
   const p = serve(a.id), v = (k, d) => a[k] == null ? d : a[k];
-  G.op.anagrafica(a.id, { g: v('sesso', p.g), n: v('nome', p.n), s: v('cognome', p.s), nick: v('soprannome', p.nick), titolo: p.titolo, suffisso: p.suffisso, chiamato: p.chiamato });
+  G.op.anagrafica(a.id, { g: v('sesso', p.g), n: v('nome', p.n), s: v('cognome', p.s), nick: v('soprannome', p.nick), titolo: v('titolo', p.titolo), suffisso: v('suffisso', p.suffisso), chiamato: v('nome_usato', p.chiamato) });
   return { id: a.id };
 }, W);
 comando('salva_evento', 'Crea o aggiorna un evento di una persona (Birth, Death, Residence, Occupation, Emigration, ...). Nascita e Morte vengono aggiornate se esistono.', obj({ id: S('persona'), tipo: S('tipo Gramps in inglese'), data: DATA, luogo: S(''), descrizione: S('') }, ['id', 'tipo']), a => {
@@ -131,20 +131,100 @@ comando('elimina_persona', 'Elimina una persona e i suoi eventi.', obj({ id: S('
 comando('mostra', 'Mostra una persona a schermo in una vista.', obj({ id: S(''), vista: S('', { enum: ['nuclei','antenati','discendenti','tutto','fan'] }) }, ['id']), a => { serve(a.id); VIEW = a.vista || 'nuclei'; centra(a.id); return { ok: true }; });
 comando('annulla', 'Annulla l\'ultima modifica.', obj({}), () => { const l = G.annulla(); aggiorna(); return { annullata: l }; }, { scrive: true });
 
+// ---- tutto cio' che si puo' fare dall'interfaccia
+const EV = e => ({ evento_id: e.id, tipo: e.tipo, data: fmtDate(e), luogo: placeName(e.p), descrizione: e.desc });
+const fam = id => { if (!DB.families[id]) throw new Error('Famiglia inesistente: ' + id); return DB.families[id]; };
+const RELF = ['Birth', 'Adopted', 'Stepchild', 'Foster', 'Sponsored', 'Unknown'];
+const C_ = { conferma: true };
+
+comando('apri_ricerca', 'Apre nel browser una ricerca online per una persona (il sito riceve nome e dati della persona). portale = parte del nome, es. "FamilySearch", "Antenati: cerca il nome", "Ellis", "CISEI". I risultati li legge l\'utente: tu non li vedi.', obj({ id: S(''), portale: S('') }, ['id', 'portale']), a => {
+  serve(a.id);
+  const tutti = linkRicerca(a.id), l = tutti.find(x => x.nome.toLowerCase() === a.portale.toLowerCase()) || tutti.find(x => x.nome.toLowerCase().includes(a.portale.toLowerCase()));
+  if (!l) throw new Error('Portale non trovato. Disponibili: ' + tutti.map(x => x.nome).join('; '));
+  return apriRicerca(l) ? { aperta: l.nome } : { aperta: false, motivo: 'il browser ha bloccato la nuova scheda', nome: l.nome, url: l.url };
+}, C_);
+comando('famiglia', 'Dettagli di una famiglia: padre, madre, figli, tipo di unione, eventi.', obj({ famiglia_id: S('') }, ['famiglia_id']), a => {
+  const f = fam(a.famiglia_id);
+  return { padre: f.f ? breve(f.f) : null, madre: f.m ? breve(f.m) : null, figli: f.ch.map(c => Object.assign(breve(c), f.figli[c])), unione: f.rel, eventi: f.evd.map(EV), note: f.note.map(n => ({ nota_id: n.id, testo: n.testo })) };
+});
+comando('evento_famiglia', 'Crea o aggiorna un evento di coppia (Marriage, Divorce, Engagement...).', obj({ famiglia_id: S(''), tipo: S('tipo Gramps in inglese'), data: DATA, luogo: S(''), descrizione: S(''), evento_id: S('per modificarne uno') }, ['famiglia_id', 'tipo']), a => {
+  const f = fam(a.famiglia_id), gia = a.evento_id ? f.evd.find(e => e.id === a.evento_id) : f.evd.find(e => e.tipo === a.tipo);
+  return { evento: G.op.evento('family', a.famiglia_id, { id: gia && gia.id, tipo: a.tipo, data: a.data ? data(a.data) : gia ? gia.data : data(), luogo: a.luogo == null ? (gia ? placeName(gia.p) : '') : a.luogo, desc: a.descrizione == null ? (gia ? gia.desc : '') : a.descrizione }) };
+}, W);
+comando('elimina_evento', 'Toglie un evento da una persona (id) o da una famiglia (famiglia_id).', obj({ id: S('persona'), famiglia_id: S(''), evento_id: S('') }, ['evento_id']), a => {
+  if (a.famiglia_id) { fam(a.famiglia_id); G.op.eliminaEvento('family', a.famiglia_id, a.evento_id); } else { serve(a.id); G.op.eliminaEvento('person', a.id, a.evento_id); }
+  return { ok: true };
+}, { scrive: true, distruttivo: true });
+comando('imposta_unione', 'Cambia il tipo di unione di una famiglia.', obj({ famiglia_id: S(''), unione: S('', { enum: ['Married','Unmarried','Civil Union','Unknown'] }) }, ['famiglia_id', 'unione']), a => { fam(a.famiglia_id); G.op.famiglia(a.famiglia_id, a.unione); return { ok: true }; }, W);
+comando('relazione_figlio', 'Indica se un figlio è biologico, adottivo, ecc. verso il padre e la madre.', obj({ famiglia_id: S(''), figlio_id: S(''), verso_padre: S('', { enum: RELF }), verso_madre: S('', { enum: RELF }) }, ['famiglia_id', 'figlio_id']), a => {
+  const f = fam(a.famiglia_id), r = f.figli[a.figlio_id]; if (!r) throw new Error('Non è un figlio di quella famiglia.');
+  G.op.relazioneFiglio(a.famiglia_id, a.figlio_id, a.verso_padre || r.frel, a.verso_madre || r.mrel); return { ok: true };
+}, W);
+comando('modifica_nota', 'Modifica il testo di una nota di una persona; testo vuoto = toglie la nota.', obj({ id: S(''), nota_id: S(''), testo: S('') }, ['id', 'nota_id']), a => {
+  if (!serve(a.id).note.some(n => n.id === a.nota_id)) throw new Error('Quella nota non è di questa persona.');
+  G.op.nota('person', a.id, a.nota_id, a.testo || ''); return { ok: true };
+}, { scrive: true, distruttivo: true });
+comando('imposta_attributi', 'Sostituisce l\'elenco completo degli attributi di una persona (leggili prima con persona).', obj({ id: S(''), attributi: { type: 'array', items: obj({ tipo: S(''), val: S('') }, ['tipo', 'val']) } }, ['id', 'attributi']), a => { serve(a.id); G.op.attributi(a.id, a.attributi); return { ok: true }; }, { scrive: true, distruttivo: true });
+comando('imposta_indirizzi_web', 'Sostituisce l\'elenco completo dei collegamenti web di una persona.', obj({ id: S(''), indirizzi: { type: 'array', items: obj({ href: S(''), descr: S(''), tipo: S('') }, ['href']) } }, ['id', 'indirizzi']), a => { serve(a.id); G.op.indirizziWeb(a.id, a.indirizzi); return { ok: true }; }, { scrive: true, distruttivo: true });
+comando('luoghi', 'Elenco dei luoghi con coordinate.', obj({ testo: S('filtro') }), a => Object.values(DB.places).filter(p => !a.testo || norm(p.name).includes(norm(a.testo))).slice(0, 100));
+comando('modifica_luogo', 'Cambia nome o coordinate di un luogo.', obj({ id: S(''), nome: S(''), lat: S(''), lon: S('') }, ['id']), a => {
+  const p = DB.places[a.id]; if (!p) throw new Error('Luogo inesistente.');
+  G.op.luogo(a.id, a.nome == null ? p.name : a.nome, a.lat == null ? (p.lat ?? '') : a.lat, a.lon == null ? (p.lon ?? '') : a.lon); return { ok: true };
+}, W);
+comando('sostituisci_persona', 'Una casella vuota o un doppione (segnaposto_id) viene sostituito da una persona già presente, che ne prende i legami.', obj({ segnaposto_id: S(''), persona_id: S('') }, ['segnaposto_id', 'persona_id']), a => { serve(a.segnaposto_id); serve(a.persona_id); G.op.sostituisci(a.segnaposto_id, a.persona_id); FOCUS = a.persona_id; return { ok: true }; }, { scrive: true, distruttivo: true });
+comando('leggi_xml', 'XML Gramps di una persona (per i campi senza comando: citazioni, media, indirizzi, etichette).', obj({ id: S('') }, ['id']), a => { serve(a.id); return { xml: G.xmlDi('person', a.id) }; });
+comando('modifica_xml', 'Sostituisce l\'XML di una persona. Solo se non c\'è un comando dedicato; leggilo prima con leggi_xml.', obj({ id: S(''), xml: S('') }, ['id', 'xml']), a => { serve(a.id); G.op.sostituisciXml('person', a.id, a.xml); return { ok: true }; }, { scrive: true, distruttivo: true });
+comando('ripeti', 'Ripete la modifica appena annullata.', obj({}), () => { const l = G.ripeti(); aggiorna(); return { ripetuta: l }; }, { scrive: true });
+
+// ---- schermo
+comando('cambia_vista', 'Apre una scheda del programma.', obj({ vista: S('', { enum: ['nuclei','antenati','fan','discendenti','tutto','liste','rami','rel','calc','life','map','story','unisci'] }) }, ['vista']), a => { setView(a.vista); return { ok: true }; });
+comando('opzioni_albero', 'Opzioni delle viste ad albero.', obj({ generazioni: N('2,3,4,5,6,8,12 oppure 40 = tutte'), colora_rami: { type: 'boolean' }, caselle_vuote: S('', { enum: ['diretti','tutti','no'] }) }), a => {
+  if (a.generazioni) OPZ.generazioni = [2, 3, 4, 5, 6, 8, 12, 40].find(x => x >= a.generazioni) || 40;
+  if (typeof a.colora_rami === 'boolean') OPZ.colori = a.colora_rami;
+  if (a.caselle_vuote) OPZ.buchi = a.caselle_vuote;
+  salvaOpzioni(); VB = null; ULTIMA_CHIAVE = ''; render(); return Object.assign({}, OPZ);
+});
+comando('deseleziona', 'Deseleziona la persona e mostra l\'albero completo.', obj({}), () => { deseleziona(); return { ok: true }; });
+comando('tema', 'Tema chiaro o scuro.', obj({ tema: S('', { enum: ['light','dark'] }) }, ['tema']), a => { applicaTema(a.tema); try { localStorage.setItem('albero-tema', a.tema); } catch (e) {} return { ok: true }; });
+
+// ---- file
+comando('scarica_file', 'Scarica il database aperto come file Gramps.', obj({}), async () => { await scarica(); return { ok: true }; }, C_);
+comando('salva_immagine', 'Scarica l\'immagine (SVG) dell\'albero mostrato.', obj({}), () => { if (!document.querySelector('.stage svg')) throw new Error('Apri prima una vista ad albero.'); salvaSvg(); return { ok: true }; }, C_);
+comando('esporta_csv', 'Scarica l\'elenco delle persone in CSV.', obj({}), () => { esportaCsv(); return { ok: true }; }, C_);
+comando('telegram_invia', 'Invia ora il backup su Telegram (l\'utente deve aver già collegato il bot).', obj({}), () => TG.inviaOra(), C_);
+comando('telegram_recupera', 'Carica l\'ultimo database presente nella chat Telegram collegata: sostituisce l\'albero aperto.', obj({}), () => TG.recuperaCollegato(), C_);
+comando('unione_stato', 'Anteprima dell\'unione di database. I file da unire li aggiunge l\'utente nella scheda «Unisci database».', obj({}), () => {
+  if (!UN.fonti.length) return { file: [], nota: 'Nessun file aggiunto: chiedi all\'utente di aggiungerlo nella scheda Unisci database.' };
+  const r = anteprimaUnione();
+  return { file: UN.fonti.map(f => f.nome), riepilogo: r.riepilogo, nuovi: r.nuovi, agganci: r.agganci.slice(0, 60).map(g => ({ chiave: g.k, stato: g.stato, percento: g.p, nel_file: g.b, nell_albero: g.a, handle_albero: g.ha, motivi: g.motivi })),
+    conflitti: r.conflitti.slice(0, 60).map(c => ({ chiave: c.k, chi: c.chi, campo: c.campo, attuale: c.attuale, nuovo: c.nuovo, piu_recente: c.recente, scelta: c.scelta || null })) };
+});
+comando('unione_aggancio', 'Risponde a «è la stessa persona?». handle_albero = persona dell\'albero; stessa=false = persone diverse.', obj({ chiave: S(''), stessa: { type: 'boolean' }, handle_albero: S('') }, ['chiave', 'stessa']), a => {
+  if (a.stessa && !a.handle_albero) throw new Error('Serve handle_albero.');
+  UN.stessa[a.chiave] = a.stessa ? a.handle_albero : false; if (VIEW === 'unisci') render(); return { ok: true };
+}, C_);
+comando('unione_dato', 'Sceglie quale valore tenere in un conflitto: A = albero aperto, N = file aggiunto.', obj({ chiave: S(''), tieni: S('', { enum: ['A','N'] }) }, ['chiave', 'tieni']), a => { UN.scelte[a.chiave] = a.tieni; if (VIEW === 'unisci') render(); return { ok: true }; });
+comando('unione_esegui', 'Crea il database unito (file nuovo) con le scelte fatte.', obj({}), async () => {
+  if (!UN.fonti.length) throw new Error('Nessun file da unire.');
+  const r = anteprimaUnione(), aperte = r.conflitti.filter(c => !c.scelta).length + daDecidere(r).length;
+  if (aperte) throw new Error('Mancano ' + aperte + ' risposte: usa unione_stato.');
+  await eseguiUnione(true); return { ok: true };
+}, C_);
+
 function chiama(nome, args) {
   const c = C[nome];
   if (!c) throw new Error('Comando sconosciuto: ' + nome);
   if (!G.aperto()) throw new Error('Nessun database caricato.');
   args = args || {};
   for (const k of c.parametri.required) if (args[k] == null || args[k] === '') throw new Error('Manca il parametro «' + k + '».');
-  if (!c.scrive || nome === 'annulla') return c.fn(args);
+  if (!c.scrive || nome === 'annulla' || nome === 'ripeti') return c.fn(args);
   const r = G.tx(c.nome.replace(/_/g, ' '), () => c.fn(args));
   aggiorna();
   return r;
 }
 return {
   chiama,
-  elenco: () => Object.values(C).map(({ nome, descrizione, parametri, scrive, distruttivo }) => ({ nome, descrizione, parametri, scrive, distruttivo })),
+  elenco: () => Object.values(C).map(({ nome, descrizione, parametri, scrive, distruttivo, conferma }) => ({ nome, descrizione, parametri, scrive, distruttivo, conferma })),
   comando: n => C[n],
   /** formato "tools" delle API compatibili OpenAI */
   strumenti: () => Object.values(C).map(c => ({ type: 'function', function: { name: c.nome, description: c.descrizione, parameters: c.parametri } })),
