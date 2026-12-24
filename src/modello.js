@@ -134,7 +134,8 @@ function parse(xml) {
 }
 function usaDoc(doc) { S.doc = doc; S.ns = doc.documentElement.namespaceURI; indicizza(); }
 
-async function apri(buf, nome) {
+/** legge un file senza toccare il lavoro aperto */
+async function leggi(buf) {
   let u8 = new Uint8Array(buf);
   if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = await gunzip(u8);
   let tar = null, formato = 'gramps';
@@ -144,7 +145,10 @@ async function apri(buf, nome) {
     if (!v) throw new Error('Nel pacchetto .gpkg manca data.gramps.');
     u8 = (v.corpo[0] === 0x1f && v.corpo[1] === 0x8b) ? await gunzip(v.corpo) : v.corpo;
   }
-  const doc = parse(new TextDecoder('utf-8').decode(u8));
+  return { doc: parse(new TextDecoder('utf-8').decode(u8)), tar, formato };
+}
+async function apri(buf, nome) {
+  const { doc, tar, formato } = await leggi(buf);
   usaDoc(doc);
   Object.assign(S, { nomeFile: nome || 'albero.gramps', formato, tar, undo: [], redo: [], modifiche: 0 });
 }
@@ -695,7 +699,7 @@ function sezioneExtra(sez) {
     testo: [...e.children].map(c => c.textContent.trim() || c.getAttribute('val') || c.getAttribute('value') || c.getAttribute('src') || '').filter(Boolean).join(' · ') || e.getAttribute('name') || e.getAttribute('description') || '' }));
 }
 
-return { S, apri, nuovo, sezioneExtra, esporta, xml, xmlDi, tx, op, toDB, leggiData, nomeEvento, EV_IT,
+return { ORDINE, S, apri, leggi, parse, nuovoHandle, nuovo, sezioneExtra, esporta, xml, xmlDi, tx, op, toDB, leggiData, nomeEvento, EV_IT,
   annulla: () => muovi(S.undo, S.redo), ripeti: () => muovi(S.redo, S.undo),
   ascolta: f => S.ascoltatori.push(f), aperto: () => !!S.doc };
 })();

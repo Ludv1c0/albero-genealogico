@@ -242,3 +242,27 @@ h2{font-size:18px}
 .alb .card-p.fuoriramo{opacity:.55}
 .alb .card-p.fuoriramo:hover{opacity:1}
 .chk2{display:flex;align-items:center;gap:5px}
+/* unione di database */
+.un{padding:18px 20px;overflow:auto}
+.un h3{margin:18px 0 8px}
+.un-file{padding-left:18px}.un-file li{margin:4px 0}
+.un label.btn{display:inline-block;cursor:pointer}
+.un-box{border:1px solid var(--line);border-radius:12px;padding:4px 14px 12px;margin-top:16px}
+.un-box.ok{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.un-auto{gap:8px}
+.un-dubbio{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.un-conf{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}
+.un-conf p{margin:0 0 6px}
+.un-conf label{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px}
+.un-conf label.sel{background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.un-conf small{display:block;color:var(--mute)}
+.un-conf span{white-space:pre-wrap;overflow-wrap:anywhere}
+.un button:disabled{opacity:.45;cursor:not-allowed}
+
+.un-perc{display:inline-block;padding:0 8px;border-radius:99px;border:1px solid var(--line);font-weight:700}
+.un-perc.alta{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.un-conf small{color:var(--mute)}
+.un-azioni{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 0!important}
+.un-conf.fatto{border-left:4px solid var(--gold)}
+.un-mano{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0}
+.un-mano label{display:block;margin:8px 0}.un-mano input{display:block;width:100%;max-width:460px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}

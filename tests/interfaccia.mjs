@@ -40,7 +40,7 @@ try {
   await val(`applicaTema(null)`); await sistema('light');
   await val(`(async()=>{await Albero.carica(Uint8Array.from(atob(${JSON.stringify(readFileSync(dati).toString('base64'))}),c=>c.charCodeAt(0)).buffer,'prova.gramps'); setBanner('');return 1})()`);
 
-  const viste = ['nuclei', 'antenati', 'fan', 'discendenti', 'tutto', 'liste', 'rami', 'rel', 'calc', 'life', 'map', 'story'];
+  const viste = ['nuclei', 'antenati', 'fan', 'discendenti', 'tutto', 'liste', 'rami', 'rel', 'calc', 'life', 'map', 'story', 'unisci'];
   for (const [w, h] of [[1920, 960], [1440, 780], [1366, 650], [1280, 620], [1152, 560], [1024, 600], [820, 900], [390, 780]]) {
     await misura(w, h); await dorme(150);
     const largo = w > 980 && h >= 480;

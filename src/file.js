@@ -144,6 +144,7 @@ scuroSistema.addEventListener('change', () => applicaTema(TEMA));
 function dlgGuida() {
   const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
   dlg('Come si usa', t('Muoversi nell\'albero', [
+    ['Unisci database', 'unisce anche database <b>di persone diverse</b>: ti propone <b>chi corrisponde a chi</b> con una percentuale, confermi un aggancio e i parenti seguono. Sui dati diversi scegli tu o attivi la <b>scelta automatica</b>. Il valore scartato resta in una nota <b>«prima era…»</b>. Nasce un <b>nuovo file</b>'],
     ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
     ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],
     ['✔ SELEZIONATO', 'la casella color oro è <b>la persona che hai selezionato</b>: la sua scheda è a destra'],
@@ -209,7 +210,7 @@ function mostraApp() {
   AI.azzera(); $('#aib0').hidden = false;
   ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
   $('#nomefile').textContent = G.S.nomeFile;
-  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null;
+  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione();
   aggiorna(); statoSalvataggio();
 }
 async function apriFile(f, scrivibile) {

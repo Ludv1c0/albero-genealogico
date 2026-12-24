@@ -75,6 +75,8 @@ aiuto, non una garanzia.**
 | **✕ Deseleziona** o **Esc** | toglie la selezione e torna all'albero completo |
 | Trascina / rotellina | sposta / ingrandisce; «Vedi tutto» inquadra tutto |
 
+**Unire più database** (scheda «Unisci database») – vedi sotto.
+
 **Colora i rami** (nelle viste ad albero, **attivo di partenza**): le linee **spesse e colorate**
 seguono ascendenti e discendenti della persona selezionata, e il resto si attenua. Collegamenti
 che si incrociano o si sfiorano hanno **colori diversi**. Si disattiva con la casella sopra
@@ -85,6 +87,32 @@ barra in basso apre la scheda della persona. Sul telefono l'avviso di chiusura p
 scarica spesso. Provato solo simulando il telefono in Chrome, non su un apparecchio vero.
 
 Il pulsante **? Guida** riassume tutto dentro il programma. «Salva immagine» crea un file SVG.
+
+## Unire più database
+
+La scheda **«Unisci database»** fonde uno o più file Gramps nell'albero aperto, anche se sono stati
+fatti **da persone diverse** e non hanno nulla in comune oltre alle persone citate.
+
+![Unione di due database, con dati di fantasia](docs/img/14-unisci.png)
+
+1. Apri il tuo database, vai nella scheda e premi **«+ Aggiungi file da unire»**.
+2. **Chi corrisponde a chi.** Le copie dello stesso database si riconoscono dall'identificativo interno
+   di Gramps. Negli altri casi il programma confronta **nome, cognome, date, luogo e parenti** (anche con
+   piccoli refusi o un secondo nome in più) e propone gli agganci con una **percentuale**, dicendo cosa
+   coincide, cosa no e quali parenti non trova. Confermane uno e **i parenti corrispondenti si agganciano
+   di conseguenza**. Puoi sganciare, rifiutare o **agganciare a mano** due persone a tua scelta.
+3. **Dati diversi.** Scegli tu quale tenere, oppure attivi la **scelta automatica** (dopo un avvertimento):
+   aggancia le corrispondenze forti e tiene il dato della scheda **modificata più di recente**. Il valore
+   scartato **non si perde**: finisce in una nota «prima era… (modificato in data…)».
+4. **«Crea il database unito»** genera un **file nuovo** e lo scarica. I file di partenza non vengono toccati.
+
+Da sapere:
+- La percentuale è un **aiuto, non una prova**: controlla gli agganci, in particolare con la scelta automatica.
+- La data di modifica vale per la **scheda intera**: il dato più recente non è per forza quello giusto.
+- L'unione **aggiunge e aggiorna, non cancella**: una persona eliminata in un file ma presente nell'altro ricompare.
+- Dei pacchetti `.gpkg` aggiunti si uniscono i dati, **non i file di foto e documenti**.
+- Si leggono file Gramps. Un albero fatto con un'altra piattaforma va prima importato in Gramps
+  (per esempio da GEDCOM) ed esportato come `.gramps`.
 
 ## Dove finiscono i dati
 Il programma **non ha server** e non invia nulla. I dati stanno in: memoria della pagina, copia di

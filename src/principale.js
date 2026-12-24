@@ -33,16 +33,16 @@ function render() {
   if (!deselezionato()) DESEL = null;
   const vuoto = !DB || !Object.keys(DB.people).length;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === VIEW)));
-  if (vuoto) {
+  if (vuoto && VIEW !== 'unisci') {
     main.innerHTML = '<div class="card sec"><h2>Albero vuoto</h2><p>Aggiungi la prima persona per cominciare.</p><button class="btn primary" data-act="nuovap">+ Nuova persona</button></div>';
     $('#side').innerHTML = ''; return;
   }
   const albero = VISTE_ALBERO.includes(VIEW);
   main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
-  $('.layout').classList.toggle('senza', deselezionato());
+  $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci');
   if (deselezionato()) SCHEDA_APERTA = false;
   $('#side').classList.toggle('aperta', SCHEDA_APERTA);
-  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami }[VIEW];
+  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami, unisci: viewUnisci }[VIEW];
   const scroll = main.querySelector('.scroll'), sc = scroll ? scroll.scrollTop : 0;
   main.innerHTML = v();
   $('#side').innerHTML = sidePanel();
@@ -51,6 +51,7 @@ function render() {
   if (VIEW === 'calc') afterCalc();
   if (VIEW === 'rel') afterRelazioni();
   if (VIEW === 'liste') afterElenchi();
+  if (VIEW === 'unisci') afterUnisci();
   if (sc && main.querySelector('.scroll')) main.querySelector('.scroll').scrollTop = sc;
 }
 function setView(v) { VIEW = v; if (VISTE_ALBERO.includes(v)) { VB = null; ULTIMA_CHIAVE = ''; } render(); window.scrollTo({ top: 0 }); }
