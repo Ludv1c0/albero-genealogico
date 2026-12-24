@@ -231,8 +231,8 @@ your device: allow it, or the bridge cannot be reached.
 A bot also never sees what **it** sent itself, nor what other bots sent, unless the message is pinned.
 If a script posts your files with the same bot, pin them or forward them in the chat.
 
-**Recommended:** let the bot pin messages (make it administrator, or enable “pin messages” in the
-group permissions). Without pinning, the backups it sends **cannot be found from another device**.
+**Recommended:** make the bot an administrator with the “pin messages” right (the group-wide
+permission is not enough for bots). Without pinning, the backups it sends **cannot be found from another device**.
 
 **The bot does not need to be an administrator.** Without that right it may be unable to pin: it still
 sends the backups and reads the database files other people post (not those of other bots, and only

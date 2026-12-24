@@ -303,9 +303,9 @@ async function controllaPermessi(x, scrivere) {
       let fissa = chat.type === 'private';
       if (!fissa) {
         const io = await api(x.token, 'getChatMember?chat_id=' + encodeURIComponent(x.chat) + '&user_id=' + x.token.split(':')[0]);
-        fissa = io.status === 'creator' || (io.status === 'administrator' && (io.can_pin_messages || io.can_edit_messages)) || (io.status === 'member' && !!(chat.permissions && chat.permissions.can_pin_messages));
+        fissa = io.status === 'creator' || (io.status === 'administrator' && (io.can_pin_messages || io.can_edit_messages));   // il permesso del gruppo non vale per i bot
       }
-      righe.push(fissa ? '✓ Il bot può fissare i backup.' : '✗ Il bot non può fissare: in Telegram apri il gruppo → Modifica → Permessi → attiva «Fissare messaggi».');
+      righe.push(fissa ? '✓ Il bot può fissare i backup.' : '✗ Il bot non può fissare: in Telegram apri il gruppo → Amministratori → aggiungi il bot con il permesso «Fissare messaggi».');
     } catch (e) { righe.push(e.message); }
   }
   scrivere(righe);
@@ -319,7 +319,7 @@ function maschera() {
     <details class="tgaiuto" open><summary><b>Mini guida (5 passi)</b></summary><ol>
       <li><b>Crea il bot.</b> In Telegram apri <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather ↗</a>, scrivi <b>/newbot</b>, scegli un nome: ti dà il <b>token</b>. Incollalo qui sotto.</li>
       <li><b>Scegli la chat.</b> <em>Solo tu:</em> apri il tuo bot e scrivigli «ciao». <em>Con altri:</em> crea un gruppo e aggiungi il bot.</li>
-      <li><b>Solo per i gruppi: disattiva la privacy del bot.</b> In @BotFather: <b>/setprivacy</b> → scegli il bot → <b>Disable</b>. Poi <b>togli e rimetti</b> il bot nel gruppo e, <b>se puoi</b>, rendilo <b>amministratore</b>: così fissa i backup (basta anche il permesso del gruppo «fissare messaggi»). <b>Funziona anche senza</b>.</li>
+      <li><b>Solo per i gruppi: disattiva la privacy del bot.</b> In @BotFather: <b>/setprivacy</b> → scegli il bot → <b>Disable</b>. Poi <b>togli e rimetti</b> il bot nel gruppo e, <b>se puoi</b>, rendilo <b>amministratore</b>: così fissa i backup. <b>Funziona anche senza</b>.</li>
       <li>Premi <b>«Trova il chat id»</b>.</li>
       <li>Lascia la spunta su «Invia un backup» e salva.</li></ol>
       <p><b>Se nella chat c'è un file più nuovo del tuo, vince quello</b> (anche se mandato da un'altra persona): viene caricato e le tue modifiche non inviate sono scaricate come copia.</p>
