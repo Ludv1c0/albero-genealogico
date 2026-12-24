@@ -1,0 +1,371 @@
+/* ====================================================================================
+   MASCHERE: aggiunta/collegamento parenti, modifica persona, famiglie, eventi, luoghi.
+   Ogni salvataggio passa da G.tx: atomico e annullabile.
+   ==================================================================================== */
+function chiudiDlg() { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
+function dlg(titolo, html, monta) {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="box card" role="dialog" aria-modal="true" aria-label="${esc(titolo)}"><div class="dh"><h2>${esc(titolo)}</h2><button class="x" aria-label="Chiudi">×</button></div><div class="db">${html}<p class="errore" id="derr" hidden></p></div></div>`;
+  d.hidden = false;
+  d.querySelector('.x').onclick = chiudiDlg;
+  if (monta) monta(d);
+  const f = d.querySelector('input:not([type=radio]):not([type=checkbox]),select'); if (f) f.focus();
+}
+/** esegue una modifica; in caso di errore lo mostra nella maschera */
+function esegui(label, fn, poi) {
+  let r;
+  try { r = G.tx(label, fn); }
+  catch (e) {
+    const b = $('#derr');
+    if (b) { b.textContent = e.message; b.hidden = false; b.scrollIntoView({ block: 'nearest' }); } else setBanner(e.message, true);
+    return;
+  }
+  chiudiDlg();
+  if (poi) poi(r);
+}
+
+// ---------------------------------------------------------------- campi riutilizzabili
+const inp = (id, et, v, attr) => `<label>${et}<input id="${id}" value="${esc(v || '')}" ${attr || ''}></label>`;
+const scelta = (id, et, v, opz) => `<label>${et}<select id="${id}">${opz.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+const radio = (nome, v, opz) => `<div class="radio">${opz.map(([k, t]) => `<label><input type="radio" name="${nome}" value="${k}"${k === v ? ' checked' : ''}> ${t}</label>`).join('')}</div>`;
+const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+const rad = nome => { const e = document.querySelector(`input[name="${nome}"]:checked`); return e ? e.value : ''; };
+const listaLuoghi = () => `<datalist id="luoghi">${Object.values(DB.places).map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>`;
+
+function campiData(pre, d) {
+  d = d || { mod: 'esatta', qual: '' };
+  const terna = (s, y, m, g) => `<input id="${pre}d${s}" class="nn" type="number" min="1" max="31" placeholder="giorno" value="${g || ''}" aria-label="giorno">
+    <select id="${pre}m${s}" aria-label="mese"><option value="">mese</option>${MESI.map((n, i) => `<option value="${i + 1}"${m === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select>
+    <input id="${pre}y${s}" class="nn" type="number" min="1" max="2200" placeholder="anno" value="${y || ''}" aria-label="anno">`;
+  return `<div class="data" data-pre="${pre}">
+    <select id="${pre}mod" aria-label="tipo di data">${[['esatta', 'esattamente'], ['circa', 'circa'], ['prima', 'prima del'], ['dopo', 'dopo il'], ['tra', 'tra … e'], ['dal', 'dal … al'], ['da', 'a partire da'], ['a', 'fino a'], ['testo', 'testo libero']].map(([k, t]) => `<option value="${k}"${d.mod === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <span class="t1">${terna('', d.y, d.m, d.d)}</span><span class="t2">${terna('2', d.y2, d.m2, d.d2)}</span>
+    <input id="${pre}testo" class="tl" placeholder="es. primavera del '43" value="${esc(d.testo || '')}">
+    <select id="${pre}qual" aria-label="qualità">${[['', 'certa'], ['estimated', 'stimata'], ['calculated', 'calcolata']].map(([k, t]) => `<option value="${k}"${(d.qual || '') === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+}
+function montaDate(root) {
+  root.querySelectorAll('.data').forEach(b => {
+    const s = b.querySelector('select'), agg = () => {
+      b.querySelector('.t2').hidden = !['tra', 'dal'].includes(s.value);
+      b.querySelector('.t1').hidden = s.value === 'testo';
+      b.querySelector('.tl').hidden = s.value !== 'testo';
+    };
+    s.onchange = agg; agg();
+  });
+}
+const leggiCampiData = pre => ({ mod: val(pre + 'mod') || 'esatta', qual: val(pre + 'qual'), y: +val(pre + 'y') || null, m: +val(pre + 'm') || null, d: +val(pre + 'd') || null,
+  y2: +val(pre + 'y2') || null, m2: +val(pre + 'm2') || null, d2: +val(pre + 'd2') || null, testo: val(pre + 'testo') });
+const dataVuota = d => d.mod === 'testo' ? !d.testo : !d.y && !d.m && !d.d;
+
+/** selettore di una persona esistente */
+function selettore(id, et) { return `<label>${et}<div class="pick"><input id="${id}" placeholder="scrivi un nome…" autocomplete="off"><div class="drop" id="${id}d" hidden></div></div><input type="hidden" id="${id}v"></label>`; }
+function montaSelettore(id) {
+  searchBox($('#' + id), $('#' + id + 'd'), pid => { $('#' + id + 'v').value = pid; $('#' + id).value = fullName(P(pid)) + (lifeSpan(P(pid)) ? ' (' + lifeSpan(P(pid)) + ')' : ''); });
+  $('#' + id).addEventListener('input', () => { $('#' + id + 'v').value = ''; });
+}
+
+// ---------------------------------------------------------------- aggiungi / collega un parente
+const PARENTI = {
+  padre: ['Padre', 'M'], madre: ['Madre', 'F'], fratello: ['Fratello', 'M'], sorella: ['Sorella', 'F'], partner: ['Partner', ''],
+  figlio: ['Figlio', 'M'], figlia: ['Figlia', 'F'], fratellastro: ['Fratellastro / sorellastra', ''], nonno: ['Nonno', 'M'], nonna: ['Nonna', 'F'],
+  zio: ['Zio', 'M'], zia: ['Zia', 'F'], cugino: ['Cugino', 'M'], cugina: ['Cugina', 'F'], nipotef: ['Nipote (figlio di un figlio)', ''], nipotez: ['Nipote (figlio di fratello/sorella)', ''],
+  antenato: ['Antenato lontano', ''], discendente: ['Discendente lontano', '']
+};
+// scorciatoie per le situazioni meno lineari: [etichetta, legame, sesso, valori iniziali]
+const SPECIALI = [
+  ['Secondo partner (altro matrimonio)', 'partner', '', { unione: 'Married' }],
+  ['Partner fuori dal matrimonio', 'partner', '', { unione: 'Unmarried' }],
+  ['Padre biologico / illegittimo', 'padre', 'M', { tipo_genitore: 'Birth' }],
+  ['Madre biologica', 'madre', 'F', { tipo_genitore: 'Birth' }],
+  ['Padre adottivo o patrigno', 'padre', 'M', { tipo_genitore: 'Adopted' }],
+  ['Madre adottiva o matrigna', 'madre', 'F', { tipo_genitore: 'Adopted' }],
+  ['Figlio/a fuori dal matrimonio', 'figlio', 'U', { unione: 'Unmarried', con: '' }]
+];
+/** aggiunta "a stella": la persona al centro, i parenti intorno */
+function dlgAggiungi(pid) {
+  const p = P(pid), f = p.fc.length ? F(p.fc[0]) : null;
+  const b = (k, area, testo, sotto) => `<button class="rel ${PARENTI[k][1]}" style="grid-area:${area}" data-k="${k}"><b>${testo || PARENTI[k][0]}</b>${sotto ? `<small>${esc(sotto)}</small>` : ''}</button>`;
+  const gen = (k, id, area) => id ? `<div class="rel gia ${PARENTI[k][1]}" style="grid-area:${area}">${esc(fullName(P(id)))}<small>${PARENTI[k][0]} già inserito/a</small></div>` : b(k, area, 'Aggiungi ' + PARENTI[k][0].toLowerCase());
+  const sp = spousesOf(pid);
+  dlg('Aggiungi un parente di ' + fullName(p), `
+    <div class="stella">
+      ${gen('padre', f && f.f, 'pa')}${gen('madre', f && f.m, 'ma')}
+      ${b('fratello', 'fr', 'Aggiungi fratello')}${b('sorella', 'so', 'Aggiungi sorella')}
+      <div class="rel centro" style="grid-area:io"><b>${esc(fullName(p))}</b><small>${esc(lifeSpan(p))}</small></div>
+      ${b('partner', 'pt', sp.length ? 'Aggiungi altro partner' : 'Aggiungi partner', 'moglie, marito, compagno/a, ex…')}
+      ${b('figlio', 'fi', 'Aggiungi figlio')}${b('figlia', 'fa', 'Aggiungi figlia')}
+    </div>
+    <h3>Situazioni particolari</h3><div class="relgrid">${SPECIALI.map((x, i) => `<button class="rel ${x[2] === 'U' ? '' : x[2]}" data-x="" data-sp="${i}">${x[0]}</button>`).join('')}</div>
+    <h3>Parenti più lontani (le persone intermedie vengono create vuote)</h3><div class="relgrid">${['fratellastro', 'nonno', 'nonna', 'zio', 'zia', 'cugino', 'cugina', 'nipotef', 'nipotez', 'antenato', 'discendente'].map(k => `<button class="rel ${PARENTI[k][1]}" data-k="${k}">${PARENTI[k][0]}</button>`).join('')}</div>
+    <div class="azioni"><button class="btn" id="coll">Collega una persona già presente…</button></div>`,
+  d => {
+    d.querySelectorAll('[data-k]').forEach(x => x.onclick = () => dlgParente(pid, x.dataset.k));
+    d.querySelectorAll('[data-sp]').forEach(x => x.onclick = () => { const s = SPECIALI[+x.dataset.sp]; dlgParente(pid, s[1], { titolo: s[0], sesso: s[2], valori: s[3] }); });
+    $('#coll').onclick = () => dlgCollega(pid);
+  });
+}
+
+const UNIONI = [['Married', 'matrimonio'], ['Unmarried', 'non sposati / relazione'], ['Civil Union', 'unione civile'], ['Unknown', 'non indicato']];
+const TIPI_GEN = [['Birth', 'biologico (anche illegittimo)'], ['Adopted', 'adottivo'], ['Stepchild', 'patrigno / matrigna'], ['Foster', 'affidatario'], ['Unknown', 'non so']];
+/** opzioni specifiche del legame (lato, partner, zio...) */
+function extraLegame(pid, k, v) {
+  const p = P(pid), lato = scelta('xlato', 'Da che parte', 'father', [['father', 'paterna'], ['mother', 'materna']]);
+  const persone = ids => ids.map(i => [i, fullName(P(i))]);
+  if (['padre', 'madre'].includes(k)) {
+    const f = p.fc.length ? F(p.fc[0]) : null, occupato = f && (k === 'padre' ? f.f : f.m);
+    return scelta('xtg', 'Che tipo di genitore', v.tipo_genitore || 'Birth', TIPI_GEN)
+      + (occupato ? scelta('xtp', `${fullName(P(occupato))}, già registrato, resta`, '', [['', 'com\'è'], ['Adopted', 'genitore adottivo'], ['Stepchild', 'patrigno / matrigna'], ['Foster', 'affidatario'], ['Unknown', 'di tipo ignoto']]) : '');
+  }
+  if (['nonno', 'nonna', 'zio', 'zia'].includes(k)) return lato;
+  if (['cugino', 'cugina'].includes(k)) {
+    const zii = [...new Set(parentsOf(pid).flatMap(siblingsOf))];
+    return lato + scelta('xzio', 'Figlio/a di', '', [['', 'uno zio non ancora inserito'], ...persone(zii)]);
+  }
+  if (k === 'fratellastro') return scelta('xlato', 'In comune hanno', 'father', [['father', 'il padre'], ['mother', 'la madre']]);
+  if (k === 'partner') {
+    const sola = p.fs.map(F).some(f => !(f.f && f.m) && f.ch.length);
+    return scelta('xun', 'Tipo di unione', v.unione || 'Unknown', UNIONI)
+      + (sola ? `<label class="chk"><input type="checkbox" id="xfc"> È anche genitore dei figli che ne hanno uno solo</label>` : '');
+  }
+  if (['figlio', 'figlia'].includes(k)) {
+    const sp = spousesOf(pid);
+    return scelta('xpar', 'Con', v.con != null ? v.con : sp[0] || '', [...persone(sp), ['', 'altro genitore non indicato']])
+      + scelta('xun', 'Figlio nato da', v.unione || '', [['', 'non indicare'], ...UNIONI]);
+  }
+  if (k === 'nipotef') return scelta('xvia', 'Figlio/a di', childrenOf(pid)[0] || '', [...persone(childrenOf(pid)), ['', 'un figlio non ancora inserito']]);
+  if (k === 'nipotez') return scelta('xvia', 'Figlio/a di', siblingsOf(pid)[0] || '', [...persone(siblingsOf(pid)), ['', 'un fratello non ancora inserito']]);
+  if (k === 'antenato') return inp('xn', 'Quante generazioni sopra (1 = genitore)', '3', 'type="number" min="1" max="20"') + lato;
+  if (k === 'discendente') return inp('xn', 'Quante generazioni sotto (1 = figlio)', '2', 'type="number" min="1" max="20"');
+  return '';
+}
+
+function formNuova(g, cognome) {
+  return `${radio('ng', g || 'U', [['M', 'Maschio'], ['F', 'Femmina'], ['U', 'Sconosciuto']])}
+    <div class="g2">${inp('nn', 'Nome (e secondi nomi)', '')}${inp('ns', 'Cognome di nascita', cognome)}</div>
+    ${inp('nsp', 'Cognome da sposato/a (facoltativo)', '')}
+    <h3>Nascita</h3>${campiData('nb')}${inp('nbl', 'Luogo di nascita', '', 'list="luoghi"')}
+    <label class="chk"><input type="checkbox" id="ndd"> Deceduto/a</label>
+    <div id="nmorte" hidden><h3>Morte</h3>${campiData('nd')}${inp('ndl', 'Luogo di morte', '', 'list="luoghi"')}</div>${listaLuoghi()}`;
+}
+function montaForm(d) {
+  montaDate(d);
+  $('#ndd').onchange = () => { $('#nmorte').hidden = !$('#ndd').checked; };
+}
+function datiNuova() {
+  const data = pre => { const d = leggiCampiData(pre); return dataVuota(d) ? null : { modo: d.mod, qualita: d.qual, anno: d.y, mese: d.m, giorno: d.d, anno2: d.y2, mese2: d.m2, giorno2: d.d2, testo: d.testo }; };
+  const morto = $('#ndd').checked;
+  return { sesso: rad('ng') || 'U', nome: val('nn'), cognome: val('ns'), cognome_sposato: val('nsp'), nascita: data('nb'), luogo_nascita: val('nbl'),
+    deceduto: morto, morte: morto ? data('nd') : null, luogo_morte: morto ? val('ndl') : '' };
+}
+/** chiama l'API e mostra l'esito nella maschera */
+function tramiteApi(comando, args, poi) {
+  let r;
+  try { r = API.chiama(comando, args); }
+  catch (e) { const b = $('#derr'); b.textContent = e.message; b.hidden = false; b.scrollIntoView({ block: 'nearest' }); return; }
+  chiudiDlg();
+  if (poi) poi(r);
+}
+function sceltaModo(d) {
+  const agg = () => { $('#bn').hidden = rad('modo') !== 'n'; $('#be').hidden = rad('modo') !== 'e'; };
+  d.querySelectorAll('input[name=modo]').forEach(r => r.onchange = agg); agg();
+}
+
+/** opz: { titolo, sesso, valori, esistente, altro } */
+function dlgParente(pid, k, opz) {
+  opz = opz || {};
+  const p = P(pid), v = opz.valori || {};
+  const cognome = ['fratello', 'sorella', 'padre'].includes(k) || (['figlio', 'figlia'].includes(k) && p.g === 'M') ? p.s : '';
+  dlg(`${opz.titolo || PARENTI[k][0]} · ${fullName(p)}`, `
+    ${radio('modo', opz.esistente ? 'e' : 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente (collega)']])}
+    <div class="g2">${extraLegame(pid, k, v)}</div>
+    <div id="bn">${formNuova(opz.sesso || PARENTI[k][1], cognome)}</div><div id="be">${selettore('sel', 'Chi è')}</div>
+    <div class="azioni"><button class="btn" id="ind">‹ Altro legame</button><button class="btn primary" id="ok">Salva</button></div>`,
+  d => {
+    sceltaModo(d); montaForm(d); montaSelettore('sel');
+    if (opz.altro) { $('#selv').value = opz.altro; $('#sel').value = fullName(P(opz.altro)); }
+    $('#ind').onclick = () => dlgAggiungi(pid);
+    $('#ok').onclick = () => {
+      const nuovo = rad('modo') === 'n';
+      if (!nuovo && !val('selv')) { $('#derr').textContent = 'Scegli una persona dall\'elenco che compare mentre scrivi.'; $('#derr').hidden = false; return; }
+      const args = { id: pid, legame: k, lato: val('xlato'), con: val('xpar'), zio: val('xzio'), tramite: val('xvia'), generazioni: +val('xn') || 1,
+        unione: val('xun'), figli_comuni: !!($('#xfc') && $('#xfc').checked), tipo_genitore: val('xtg'), tipo_precedente: val('xtp') };
+      if (nuovo) args.nuova = datiNuova(); else args.altro_id = val('selv');
+      tramiteApi('aggiungi_parente', args, r => { FOCUS = r.id; render(); });
+    };
+  });
+}
+
+/** casella tratteggiata: genitore mancante */
+function dlgBuco(gh) {
+  const et = gh.slot === 'father' ? 'Padre' : 'Madre', figlio = P(gh.cid);
+  dlg(`${et} di ${fullName(figlio)}`, `
+    ${radio('modo', 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente']])}
+    <div id="bn">${formNuova(gh.slot === 'father' ? 'M' : 'F', gh.slot === 'father' ? figlio.s : '')}</div><div id="be">${selettore('sel', 'Chi è')}</div>
+    <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
+  d => {
+    sceltaModo(d); montaForm(d); montaSelettore('sel');
+    $('#ok').onclick = () => {
+      const args = { figlio_id: gh.cid, ruolo: gh.slot, famiglia_id: gh.fid || '' };
+      if (rad('modo') === 'n') args.nuova = datiNuova();
+      else if (val('selv')) args.altro_id = val('selv');
+      else { $('#derr').textContent = 'Scegli una persona dall\'elenco.'; $('#derr').hidden = false; return; }
+      tramiteApi('inserisci_genitore', args, r => { FOCUS = r.id; render(); });
+    };
+  });
+}
+
+/** collega la persona (o il suo ramo) a un'altra */
+function dlgCollega(pid) {
+  dlg('Collega ' + fullName(P(pid)), `<p class="note">Scegli la persona a cui agganciare e il legame. Si legge: «la persona scelta è … di ${esc(fullName(P(pid)))}».</p>
+    ${selettore('sel', 'Persona da collegare')}
+    ${scelta('rk', 'La persona scelta è', 'fratello', Object.entries(PARENTI).map(([k, v]) => [k, v[0]]))}
+    <div class="azioni"><button class="btn primary" id="ok">Continua</button></div>`,
+  () => {
+    montaSelettore('sel');
+    $('#ok').onclick = () => {
+      const altro = val('selv');
+      if (!altro || altro === pid) { $('#derr').textContent = 'Scegli un\'altra persona dall\'elenco.'; $('#derr').hidden = false; return; }
+      dlgParente(pid, val('rk'), { esistente: true, altro });
+    };
+  });
+}
+
+function dlgSostituisci(pid) {
+  dlg('Chi è questa persona sconosciuta?', `<p class="note">La scheda vuota viene unita alla persona scelta, che eredita i suoi legami.</p>${selettore('sel', 'È')}
+    <div class="azioni"><button class="btn primary" id="ok">Unisci</button></div>`,
+  () => { montaSelettore('sel'); $('#ok').onclick = () => { const id = val('selv'); if (!id) return; esegui('Scheda unita', () => G.op.sostituisci(pid, id), () => { FOCUS = id; aggiorna(); }); }; });
+}
+
+function dlgNuovaPersona() {
+  dlg('Nuova persona (senza legami)', `${formNuova('U', '')}<div class="azioni"><button class="btn primary" id="ok">Crea</button></div>`,
+    d => { montaForm(d); $('#ok').onclick = () => tramiteApi('nuova_persona', { dati: datiNuova() }, r => { VIEW = VISTE_ALBERO.includes(VIEW) ? VIEW : 'nuclei'; centra(r.id); }); });
+}
+
+// ---------------------------------------------------------------- modifica persona
+const TIPI_EVENTO = () => [...new Set([...Object.keys(G.EV_IT), ...Object.values(DB.people).flatMap(p => p.ev.map(e => e.tipo)), ...Object.values(DB.families).flatMap(f => f.evd.map(e => e.tipo))])].filter(Boolean);
+
+function dlgPersona(pid, scheda) {
+  scheda = scheda || 'base';
+  const p = P(pid);
+  const tabs = [['base', 'Principale'], ['eventi', 'Eventi'], ['note', 'Note e attributi'], ['fam', 'Famiglie'], ['xml', 'XML (tutto)']];
+  let h = `<div class="subtabs">${tabs.map(([k, t]) => `<button class="${k === scheda ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div>`;
+  const riapri = s => () => { aggiorna(); dlgPersona(pid, s); };
+  if (scheda === 'base') {
+    const b = p.b, d = p.d;
+    h += `${radio('g', p.g, [['M', 'Maschio'], ['F', 'Femmina'], ['U', 'Sconosciuto'], ['X', 'Altro']])}
+      <div class="g2">${inp('n', 'Nome (e secondi nomi)', p.n)}${inp('s', 'Cognome', p.s)}</div>
+      <div class="g4">${inp('ti', 'Titolo', p.titolo)}${inp('su', 'Suffisso', p.suffisso)}${inp('ch', 'Nome usato', p.chiamato)}${inp('ni', 'Soprannome', p.nick)}</div>
+      <h3>Nascita</h3>${campiData('b', b && b.data)}${inp('bl', 'Luogo di nascita', b ? placeName(b.p) : '', 'list="luoghi"')}
+      ${radio('vivo', d ? 'm' : 'v', [['v', 'Vivente / non indicato'], ['m', 'Deceduto']])}
+      <div id="morte"><h3>Morte</h3>${campiData('d', d && d.data)}${inp('dl', 'Luogo di morte', d ? placeName(d.p) : '', 'list="luoghi"')}</div>${listaLuoghi()}
+      <div class="azioni"><button class="btn danger" id="del">Elimina persona</button><button class="btn" id="no">Annulla</button><button class="btn primary" id="ok">Salva</button></div>`;
+  } else if (scheda === 'eventi') {
+    h += `<ul class="evl">${p.ev.map(e => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))} ${esc(placeName(e.p))} <small>${esc(e.desc)}</small><button class="btn mini2" data-ev="${e.id}">Modifica</button> <button class="btn mini2 danger" data-evx="${e.id}">Togli</button></li>`).join('') || '<li>Nessun evento.</li>'}</ul>
+      <div class="azioni"><button class="btn primary" id="nev">+ Evento</button></div>`;
+  } else if (scheda === 'note') {
+    const righe = (cls, l, a, b) => l.map(r => `<div class="g2 ${cls}"><input value="${esc(r[0])}" placeholder="${a}"><input value="${esc(r[1])}" placeholder="${b}"></div>`).join('');
+    h += `<h3>Note</h3>${[...p.note, { id: '', testo: '' }].map((n, i) => `<textarea class="nota" data-n="${n.id}" rows="3" placeholder="${n.id ? '' : 'Nuova nota…'}" aria-label="Nota ${i + 1}">${esc(n.testo)}</textarea>`).join('')}
+      <h3>Attributi</h3><p class="note">Qualsiasi dato: codice fiscale, professione, gruppo sanguigno… Svuota il nome per toglierlo.</p><div id="attr">${righe('at', [...p.attr.map(a => [a.tipo, a.val]), ['', '']], 'nome', 'valore')}</div>
+      <h3>Collegamenti web</h3><div id="urls">${righe('ur', [...p.url.map(u => [u.href, u.descr]), ['', '']], 'indirizzo', 'descrizione')}</div>
+      <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`;
+  } else if (scheda === 'fam') {
+    const fams = [...p.fc, ...p.fs];
+    h += fams.map(fid => {
+      const f = F(fid), sono = p.fc.includes(fid) ? 'figlio' : 'genitore';
+      const riga = (id, ruolo, attr) => id ? `<li>${esc(ruolo)}: <b>${esc(P(id).vuota ? 'Sconosciuto/a' : fullName(P(id)))}</b> <button class="btn mini2 danger" ${attr}>Scollega</button></li>` : '';
+      return `<div class="grp"><h3>${sono === 'figlio' ? 'Famiglia di origine' : 'Famiglia propria'} · ${fid}</h3><ul class="evl">
+        ${riga(f.f, 'Padre / partner', `data-sg="${fid}|${f.f}"`)}${riga(f.m, 'Madre / partner', `data-sg="${fid}|${f.m}"`)}
+        ${f.ch.map(c => riga(c, 'Figlio/a', `data-sf="${fid}|${c}"`)).join('')}</ul><button class="btn" data-fam="${fid}">Matrimonio, eventi, tipo di legame…</button></div>`;
+    }).join('') || '<p>Nessuna famiglia: usa «+ Parente» o «Collega…».</p>';
+  } else {
+    h += `<p class="note">Il record Gramps completo di questa persona: qui si modifica qualunque campo (citazioni, media, indirizzi, nomi alternativi, associazioni…). I legami familiari si cambiano dalle altre schede.</p>
+      <textarea id="xml" rows="18" class="mono" spellcheck="false">${esc(G.xmlDi('person', pid))}</textarea><div class="azioni"><button class="btn primary" id="ok">Salva XML</button></div>`;
+  }
+  dlg('Modifica ' + (p.vuota ? 'persona sconosciuta' : fullName(p)), h, d => {
+    montaDate(d);
+    d.querySelectorAll('[data-s]').forEach(b => b.onclick = () => dlgPersona(pid, b.dataset.s));
+    d.querySelectorAll('[data-fam]').forEach(b => b.onclick = () => dlgFamiglia(b.dataset.fam));
+    d.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { const [f, x] = b.dataset.sg.split('|'); esegui('Genitore scollegato', () => G.op.scollegaGenitore(f, x), riapri('fam')); });
+    d.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { const [f, x] = b.dataset.sf.split('|'); esegui('Figlio scollegato', () => G.op.scollegaFiglio(f, x), riapri('fam')); });
+    d.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => dlgEvento('person', pid, p.ev.find(e => e.id === b.dataset.ev), () => dlgPersona(pid, 'eventi')));
+    d.querySelectorAll('[data-evx]').forEach(b => b.onclick = () => esegui('Evento tolto', () => G.op.eliminaEvento('person', pid, b.dataset.evx), riapri('eventi')));
+    if ($('#nev')) $('#nev').onclick = () => dlgEvento('person', pid, null, () => dlgPersona(pid, 'eventi'));
+    if (scheda === 'base') {
+      const agg = () => { $('#morte').hidden = rad('vivo') !== 'm'; };
+      d.querySelectorAll('input[name=vivo]').forEach(r => r.onchange = agg); agg();
+      $('#no').onclick = chiudiDlg;
+      $('#del').onclick = () => conferma('Eliminare ' + fullName(p) + '?', 'La persona e i suoi eventi vengono tolti dall\'albero. Si può annullare con ↶ finché il programma resta aperto.', 'Elimina', () => esegui('Persona eliminata', () => G.op.elimina(pid), () => aggiorna()));
+      $('#ok').onclick = () => esegui('Modificata ' + fullName(p), () => {
+        G.op.anagrafica(pid, { g: rad('g') || 'U', n: val('n'), s: val('s'), titolo: val('ti'), suffisso: val('su'), chiamato: val('ch'), nick: val('ni') });
+        const salva = (pre, tipo, ev, attivo) => {
+          const data = leggiCampiData(pre), luogo = val(pre + 'l');
+          if (ev) { if (attivo) G.op.evento('person', pid, { id: ev.id, tipo, data, luogo, desc: ev.desc }); else G.op.eliminaEvento('person', pid, ev.id); }
+          else if (attivo && (pre === 'd' || !dataVuota(data) || luogo)) G.op.evento('person', pid, { tipo, data, luogo });
+        };
+        salva('b', 'Birth', b0, true);
+        salva('d', 'Death', d0, rad('vivo') === 'm');
+      }, () => aggiorna());
+    }
+    if (scheda === 'note') $('#ok').onclick = () => esegui('Note e attributi salvati', () => {
+      d.querySelectorAll('textarea.nota').forEach(t => { const orig = p.note.find(n => n.id === t.dataset.n); if (t.value !== (orig ? orig.testo : '')) G.op.nota('person', pid, t.dataset.n, t.value); });
+      const leggi = sel => [...d.querySelectorAll(sel)].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim()));
+      const at = leggi('#attr .at').filter(r => r[0]).map(([tipo, v]) => ({ tipo, val: v }));
+      const ur = leggi('#urls .ur').filter(r => r[0]).map(([href, descr]) => ({ href, descr, tipo: (p.url.find(u => u.href === href) || {}).tipo }));
+      if (JSON.stringify(at.map(a => [a.tipo, a.val])) !== JSON.stringify(p.attr.map(a => [a.tipo, a.val]))) G.op.attributi(pid, at);
+      if (JSON.stringify(ur.map(u => [u.href, u.descr])) !== JSON.stringify(p.url.map(u => [u.href, u.descr]))) G.op.indirizziWeb(pid, ur);
+    }, () => aggiorna());
+    if (scheda === 'xml') $('#ok').onclick = () => esegui('XML modificato', () => G.op.sostituisciXml('person', pid, val('xml')), () => aggiorna());
+  });
+  var b0 = p.b, d0 = p.d;
+}
+
+function dlgEvento(tipoOgg, oid, ev, torna) {
+  const def = tipoOgg === 'family' ? 'Marriage' : 'Residence';
+  dlg(ev ? 'Modifica evento' : 'Nuovo evento', `
+    ${inp('et', 'Tipo (scegli o scrivine uno)', ev ? ev.tipo : def, 'list="tipiev"')}<datalist id="tipiev">${TIPI_EVENTO().map(t => `<option value="${esc(t)}">${esc(G.nomeEvento(t))}</option>`).join('')}</datalist>
+    <h3>Data</h3>${campiData('e', ev && ev.data)}${inp('el', 'Luogo', ev ? placeName(ev.p) : '', 'list="luoghi"')}${inp('ed', 'Descrizione', ev ? ev.desc : '')}${listaLuoghi()}
+    <div class="azioni"><button class="btn" id="no">Indietro</button><button class="btn primary" id="ok">Salva</button></div>`,
+  d => {
+    montaDate(d);
+    $('#no').onclick = torna;
+    $('#ok').onclick = () => esegui('Evento salvato', () => G.op.evento(tipoOgg, oid, { id: ev && ev.id, tipo: val('et'), data: leggiCampiData('e'), luogo: val('el'), desc: val('ed') }), () => { aggiorna(); torna(); });
+  });
+}
+
+function dlgFamiglia(fid) {
+  const f = F(fid);
+  const rel = [['Married', 'Sposati'], ['Unmarried', 'Non sposati'], ['Civil Union', 'Unione civile'], ['Unknown', 'Non indicato']];
+  if (!rel.some(r => r[0] === f.rel)) rel.push([f.rel, f.rel]);
+  const tf = [['Birth', 'biologico'], ['Adopted', 'adottivo'], ['Stepchild', 'figliastro'], ['Foster', 'in affido'], ['Sponsored', 'a carico'], ['None', 'nessuno'], ['Unknown', 'ignoto']];
+  const chi = [f.f, f.m].filter(Boolean).map(i => fullName(P(i))).join(' e ') || 'genitori sconosciuti';
+  dlg('Famiglia: ' + chi, `${scelta('fr', 'Tipo di unione', f.rel, rel)}
+    <h3>Eventi (matrimonio, divorzio…)</h3><ul class="evl">${f.evd.map(e => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))} ${esc(placeName(e.p))}<button class="btn mini2" data-ev="${e.id}">Modifica</button> <button class="btn mini2 danger" data-evx="${e.id}">Togli</button></li>`).join('') || '<li>Nessuno.</li>'}</ul><button class="btn" id="nev">+ Evento di famiglia</button>
+    ${f.ch.length ? '<h3>Figli: legame con padre e madre</h3>' + f.ch.map((c, i) => `<div class="g3"><span>${esc(fullName(P(c)))}</span>${scelta('fp' + i, 'col padre', f.figli[c].frel, tf)}${scelta('fm' + i, 'con la madre', f.figli[c].mrel, tf)}</div>`).join('') : ''}
+    <h3>Note</h3>${[...f.note, { id: '', testo: '' }].map(n => `<textarea class="nota" data-n="${n.id}" rows="2" placeholder="${n.id ? '' : 'Nuova nota…'}">${esc(n.testo)}</textarea>`).join('')}
+    <details><summary>XML della famiglia</summary><textarea id="fx" rows="8" class="mono" spellcheck="false">${esc(G.xmlDi('family', fid))}</textarea><button class="btn" id="okx">Salva XML</button></details>
+    <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
+  d => {
+    const riapri = () => { aggiorna(); dlgFamiglia(fid); };
+    $('#nev').onclick = () => dlgEvento('family', fid, null, () => dlgFamiglia(fid));
+    d.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => dlgEvento('family', fid, f.evd.find(e => e.id === b.dataset.ev), () => dlgFamiglia(fid)));
+    d.querySelectorAll('[data-evx]').forEach(b => b.onclick = () => esegui('Evento tolto', () => G.op.eliminaEvento('family', fid, b.dataset.evx), riapri));
+    $('#okx').onclick = () => esegui('XML famiglia', () => G.op.sostituisciXml('family', fid, val('fx')), riapri);
+    $('#ok').onclick = () => esegui('Famiglia salvata', () => {
+      if (val('fr') !== f.rel) G.op.famiglia(fid, val('fr'));
+      f.ch.forEach((c, i) => { if (val('fp' + i) !== f.figli[c].frel || val('fm' + i) !== f.figli[c].mrel) G.op.relazioneFiglio(fid, c, val('fp' + i), val('fm' + i)); });
+      d.querySelectorAll('textarea.nota').forEach(t => { const o = f.note.find(n => n.id === t.dataset.n); if (t.value !== (o ? o.testo : '')) G.op.nota('family', fid, t.dataset.n, t.value); });
+    }, () => aggiorna());
+  });
+}
+
+function dlgLuogo(id) {
+  const l = DB.places[id];
+  dlg('Luogo', `${inp('ln', 'Nome', l.name)}<div class="g2">${inp('la', 'Latitudine', l.lat)}${inp('lo', 'Longitudine', l.lon)}</div>
+    <p class="note">Le coordinate (es. 45.99 e 8.74) fanno comparire il luogo sulla mappa.</p><div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
+  () => { $('#ok').onclick = () => esegui('Luogo salvato', () => G.op.luogo(id, val('ln'), val('la'), val('lo')), () => aggiorna()); });
+}
+
+function conferma(titolo, testo, si, fn) {
+  dlg(titolo, `<p>${esc(testo)}</p><div class="azioni"><button class="btn" id="no">Annulla</button><button class="btn danger" id="si">${esc(si)}</button></div>`,
+    () => { $('#no').onclick = chiudiDlg; $('#si').onclick = () => { chiudiDlg(); fn(); }; });
+}

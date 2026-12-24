@@ -1,0 +1,154 @@
+// Prove eseguite dentro la pagina. Nessun dato personale: le persone sono scelte in modo generico.
+(async () => {
+  const R = { ok: [], ko: [], info: {} };
+  const t = (nome, cond, extra) => (cond ? R.ok : R.ko).push(nome + (cond || extra === undefined ? '' : ' → ' + extra));
+  const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+  const conta = xml => { const d = new DOMParser().parseFromString(xml, 'application/xml'), c = {}; for (const e of d.getElementsByTagName('*')) c[e.localName] = (c[e.localName] || 0) + 1; return c; };
+  const norm_ = x => x.replace(/<([\w-]+)([^<>]*?)><\/\1>/g, '<$1$2/>').replace(/>\s+</g, '><').replace(/ change="\d+"/g, '');
+  try {
+    t('avvio: schermata di caricamento', !document.getElementById('start').hidden && document.getElementById('app').hidden);
+    await Albero.carica(bytes(DATI).buffer, 'prova.gramps');
+    const originale = new TextDecoder().decode(await new Response(new Blob([bytes(DATI)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const n0 = Object.keys(DB.people).length;
+    R.info.persone = n0; R.info.famiglie = Object.keys(DB.families).length; R.info.rami = rami().length;
+    t('caricamento', n0 > 0);
+    const a = conta(originale), b = conta(G.xml());
+    t('lettura e riscrittura senza perdite', JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort()), JSON.stringify([a, b]));
+    t('testo XML identico (spazi a parte)', norm_(originale.slice(originale.indexOf('<database'))).trim() === norm_(G.xml().slice(G.xml().indexOf('<database'))).trim());
+
+    // ---- tutte le viste, senza schede sovrapposte
+    for (const v of ['nuclei', 'antenati', 'discendenti', 'tutto', 'fan', 'liste', 'rami', 'rel', 'calc', 'life', 'map', 'story']) {
+      try {
+        setView(v);
+        const carte = [...document.querySelectorAll('#alb .card-p,#alb .ghost')].map(g => g.getAttribute('transform').match(/-?[\d.]+/g).map(Number));
+        let sopra = 0; for (let i = 0; i < carte.length; i++) for (let j = i + 1; j < carte.length; j++) if (Math.abs(carte[i][0] - carte[j][0]) < CW - 1 && Math.abs(carte[i][1] - carte[j][1]) < CH - 1) sopra++;
+        t('vista ' + v, document.getElementById('main').textContent.length > 20 && !sopra && !document.getElementById('main').innerHTML.includes('NaN'), 'sovrapposte ' + sopra);
+        if (carte.length) R.info[v] = carte.length + ' caselle';
+      } catch (e) { t('vista ' + v, false, e.stack); }
+    }
+    for (const tab of ['persone', 'famiglie', 'eventi', 'luoghi', 'note', 'fonti', 'citazioni', 'media', 'archivi', 'etichette']) { ELENCO.tab = tab; setView('liste'); t('elenco ' + tab, !!document.querySelector('#etab table')); }
+    ELENCO.tab = 'persone';
+
+    // ---- operazioni via API
+    const api = (n, x) => Albero.chiama(n, x);
+    const nuova = (nome, sesso) => ({ nome, cognome: 'Prova', sesso, nascita: { anno: 1900 } });
+    const base = api('nuova_persona', { dati: nuova('Base', 'M') }).id;
+    t('nuovo ramo scollegato', rami().some(r => r.length === 1 && r[0] === base));
+    const add = (legame, sesso, extra) => api('aggiungi_parente', Object.assign({ id: base, legame, nuova: nuova(legame, sesso) }, extra)).id;
+    const pa = add('padre', 'M'), ma = add('madre', 'F');
+    t('genitori', parentsOf(base).includes(pa) && parentsOf(base).includes(ma));
+    const fr = add('fratello', 'M'); t('fratello', siblingsOf(base).includes(fr) && parentsOf(fr).includes(ma));
+    const p1 = add('partner', 'F', { unione: 'Married' }), p2 = add('partner', 'F', { unione: 'Unmarried' });
+    t('due partner distinti', spousesOf(base).includes(p1) && spousesOf(base).includes(p2) && DB.people[base].fs.length === 2);
+    const f1 = add('figlio', 'M', { con: p1 }), f2 = add('figlia', 'F', { con: p2, unione: 'Unmarried' });
+    t('figli da partner diversi', parentsOf(f1).includes(p1) && parentsOf(f2).includes(p2) && !parentsOf(f2).includes(p1));
+    const bio = add('padre', 'M', { tipo_genitore: 'Birth', tipo_precedente: 'Adopted' });
+    t('secondo padre (illegittimo)', DB.people[base].fc.length === 2 && parentsOf(base).includes(bio) && parentsOf(base).includes(pa) && F(DB.people[base].fc[0]).figli[base].frel === 'Adopted');
+    const zio = add('zio', 'M', { lato: 'mother' }); t('zio', siblingsOf(ma).includes(zio));
+    const cug = add('cugino', 'M', { lato: 'mother', zio }); t('cugino', parentsOf(cug).includes(zio) && /cugino/.test(relate(base, cug).label), relate(base, cug).label);
+    const nonno = add('nonno', 'M', { lato: 'father' }); t('nonno', parentsOf(pa).includes(nonno) || parentsOf(bio).includes(nonno));
+    const np = add('nipotez', 'M'); t('nipote da fratello', siblingsOf(base).some(s => childrenOf(s).includes(np)));
+    const av = add('antenato', 'M', { generazioni: 4, lato: 'mother' }); t('antenato a 4 generazioni', bloodRel(base, av) && bloodRel(base, av).da === 4);
+    const half = add('fratellastro', 'M', { lato: 'father' }); t('fratellastro', relate(base, half).label === 'fratellastro', relate(base, half).label);
+    let errore = ''; try { api('aggiungi_parente', { id: av, legame: 'padre', altro_id: base }); } catch (e) { errore = e.message; }
+    t('ciclo rifiutato', /antenata|occupato|gi[àa]/.test(errore), errore);
+    const prima = G.xml(); try { api('aggiungi_parente', { id: base, legame: 'fratello', altro_id: pa }); } catch (e) {}
+    t('errore = nessuna modifica', G.xml() === prima);
+    // ramo orfano agganciato
+    const orf = api('nuova_persona', { dati: nuova('Orfano', 'M') }).id, orfF = api('aggiungi_parente', { id: orf, legame: 'figlio', nuova: nuova('FiglioOrfano', 'M') }).id;
+    api('aggiungi_parente', { id: fr, legame: 'partner', altro_id: orfF });
+    t('ramo agganciato', rami().find(r => r.includes(orf)).includes(base));
+    const q = Object.keys(DB.people).length; api('elimina_persona', { id: np }); api('annulla'); t('elimina e annulla', Object.keys(DB.people).length === q && !!DB.people[np]);
+    api('salva_evento', { id: base, tipo: 'Death', data: { anno: 1970, mese: 3, giorno: 2, modo: 'circa' }, luogo: 'Luogoprova' });
+    t('evento con luogo e data incerta', DB.people[base].d.data.mod === 'circa' && placeName(DB.people[base].d.p) === 'Luogoprova');
+    api('aggiungi_nota', { id: base, testo: 'Nota <b> & "virgolette" àè' }); t('nota con caratteri speciali', DB.people[base].note[0].testo === 'Nota <b> & "virgolette" àè');
+    api('persona_principale', { id: base }); t('persona principale salvata', G.xml().includes('<people home="') && ME === base);
+    t('relazioni complete', api('relazioni', { id: base }).length >= 14);
+    t('ricerca online: solo https', api('cerca_online', { id: base }).every(l => l.url.startsWith('https://')));
+    for (const v of ['nuclei', 'antenati', 'tutto', 'fan', 'rel']) { centra(base); setView(v); }
+    t('viste con i nuovi legami', true);
+
+    // ---- maschere vere (clic)
+    setView('nuclei'); centra(base);
+    const senza = api('nuova_persona', { dati: nuova('Sola', 'F') }).id; api('aggiungi_parente', { id: senza, legame: 'madre', nuova: nuova('MadreSola', 'F') }); centra(senza);
+    const buco = document.querySelector('#alb .ghost'); t('casella tratteggiata presente', !!buco);
+    buco.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.getElementById('nn').value = 'PadreDaBuco'; document.getElementById('ok').click();
+    t('casella tratteggiata → padre inserito', parentsOf(senza).some(i => DB.people[i].n === 'PadreDaBuco'), parentsOf(senza).join());
+    for (const s of ['base', 'eventi', 'note', 'fam', 'xml']) { dlgPersona(base, s); t('scheda modifica ' + s, !document.getElementById('dlg').hidden); }
+    const semp = x => x.replace(/ change="\d+"/g, '');
+    let x0 = G.xml(); dlgPersona(base, 'base'); document.getElementById('ok').click(); t('salva senza cambiare nulla = stessi dati', semp(G.xml()) === semp(x0));
+    x0 = G.xml(); dlgPersona(base, 'note'); document.getElementById('ok').click(); t('salva note invariate', semp(G.xml()) === semp(x0));
+    dlgPersona(base, 'xml'); document.getElementById('ok').click(); t('salva XML invariato', document.getElementById('dlg').hidden && DB.people[base].note.length === 1);
+    dlgFamiglia(DB.people[base].fs[0]); document.getElementById('ok').click(); t('maschera famiglia', document.getElementById('dlg').hidden);
+    dlgAggiungi(base); t('aggiunta a stella', !!document.querySelector('#dlg .stella')); document.querySelector('#dlg [data-sp="1"]').click(); t('partner fuori dal matrimonio preimpostato', document.getElementById('xun').value === 'Unmarried'); chiudiDlg();
+
+    // ---- chiusura e salvataggi
+    await new Promise(r => setTimeout(r, 500)); SALVA.ogni10 = true; SALVA.ultimaCopia = G.S.modifiche; let copie = 0;
+    const clickVero = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) copie++; else clickVero.call(this); };
+    for (let i = 0; i < 25; i++) api('aggiungi_nota', { id: base, testo: 'n' + i });
+    await new Promise(r => setTimeout(r, 500)); HTMLAnchorElement.prototype.click = clickVero;
+    t('copia automatica ogni 10 modifiche (25 → 2)', copie === 2, copie);
+    const ev = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ev); t('avviso alla chiusura con modifiche', ev.defaultPrevented);
+    await new Promise(r => setTimeout(r, 450)); t('allarme dell\'app se si resta nella pagina', /perderai tutto/.test(document.getElementById('dlg').textContent)); chiudiDlg();
+    const ev2 = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ev2); t('si oppone anche al secondo tentativo', ev2.defaultPrevented); await new Promise(r => setTimeout(r, 450)); chiudiDlg();
+    await schermataIniziale(); t('recupero di emergenza sconsigliato', /SCONSIGLIATO/.test(document.getElementById('riprendi').textContent) && /mai scaricate/.test(document.getElementById('riprendi').textContent));
+    document.getElementById('rip').click(); await new Promise(r => setTimeout(r, 400)); t('recupero funziona e resta «non salvato»', !document.getElementById('app').hidden && nonSalvato() && !!DB.people[base]);
+    chiudiLavoro(); t('messaggio «non hai salvato»', /perderai tutto/.test(document.getElementById('dlg').textContent)); chiudiDlg();
+
+    // ---- assistente AI con finto server
+    const veroFetch = window.fetch, chiamate = [];
+    let passo = 0;
+    window.fetch = async (url, o) => {
+      chiamate.push({ url, o });
+      const m = passo++ === 0 ? { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'aggiungi_nota', arguments: JSON.stringify({ id: base, testo: 'scritta dalla AI' }) } }] } : { role: 'assistant', content: 'Fatto <img src=x onerror=alert(1)>' };
+      return new Response(JSON.stringify({ choices: [{ message: m }] }), { status: 200 });
+    };
+    const note0 = DB.people[base].note.length;
+    document.getElementById('aib0').click();
+    document.getElementById('aiurl').value = 'http://esempio.invalid/v1'; document.getElementById('aimod').value = 'finto'; document.getElementById('aisave').click();
+    t('indirizzo http non locale rifiutato', !document.getElementById('aierr').hidden);
+    document.getElementById('aiurl').value = 'https://esempio.invalid/v1'; document.getElementById('aikey').value = 'chiave-di-prova-123'; document.getElementById('aiok').checked = true; document.getElementById('aisave').click();
+    t('chiave nella memoria del browser', (localStorage.getItem('albero-ai') || '').includes('chiave-di-prova-123'));
+    document.getElementById('aiin').value = 'aggiungi una nota'; document.getElementById('aif').requestSubmit();
+    await new Promise(r => setTimeout(r, 300));
+    const conf = document.querySelector('.msg.conferma button'); t('la modifica AI chiede conferma', !!conf && DB.people[base].note.length === note0);
+    conf.click(); await new Promise(r => setTimeout(r, 300));
+    t('modifica AI applicata', DB.people[base].note.length === note0 + 1);
+    t('risposta AI mostrata come testo, non HTML', !document.querySelector('#ailog img'));
+    t('chiave inviata solo al server scelto', chiamate.every(c => c.url === 'https://esempio.invalid/v1/chat/completions') && chiamate[0].o.headers.Authorization === 'Bearer chiave-di-prova-123');
+    t('la chiave non finisce nel file', !G.xml().includes('chiave-di-prova'));
+    window.fetch = veroFetch; localStorage.removeItem('albero-ai'); AI.azzera();
+
+    // ---- salvataggio automatico (la finestra di scelta del file è simulata)
+    let scritture = 0, ultimo = null;
+    const vero = window.showSaveFilePicker;
+    window.showSaveFilePicker = async () => ({ name: 'auto.gramps', createWritable: async () => ({ write: async b => { ultimo = b; }, close: async () => { scritture++; } }) });
+    await apriFile(new File([bytes(DATI)], 'prova.gramps'));
+    t('all\'apertura propone il salvataggio automatico', /Non farci affidamento/.test(document.getElementById('dlg').textContent));
+    t('avviso fisso «non farci affidamento»', /non farci affidamento/.test(document.getElementById('avvisoauto').textContent));
+    document.getElementById('si').click(); await new Promise(r => setTimeout(r, 300));
+    api('nuova_persona', { dati: nuova('Automatica', 'F') }); await new Promise(r => setTimeout(r, 1200));
+    const scritto = ultimo ? new TextDecoder().decode(await new Response(ultimo.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : '';
+    t('il file scelto viene aggiornato a ogni modifica', scritture === 2 && scritto.includes('Automatica') && !nonSalvato(), scritture);
+    window.showSaveFilePicker = vero;
+
+    // ---- pacchetto .gpkg: i media restano
+    await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');
+    api('nuova_persona', { dati: nuova('NelPacchetto', 'M') });
+    R.gpkg = await b64((await Albero.esporta()).blob);
+
+    // ---- file esportato per la prova con Gramps (dati originali + un ramo di prova)
+    await Albero.carica(bytes(DATI).buffer, 'prova.gramps');
+    const z = api('nuova_persona', { dati: nuova('Zeta', 'M') }).id;
+    for (const [l, s] of [['padre', 'M'], ['madre', 'F'], ['fratello', 'M'], ['partner', 'F'], ['figlio', 'M'], ['cugino', 'F']]) api('aggiungi_parente', { id: z, legame: l, nuova: nuova(l, s) });
+    api('aggiungi_parente', { id: z, legame: 'padre', nuova: nuova('Bio', 'M'), tipo_precedente: 'Adopted' });
+    api('salva_evento', { id: z, tipo: 'Residence', data: { anno: 1950, anno2: 1960, modo: 'dal' }, luogo: 'Luogoprova' });
+    api('aggiungi_nota', { id: z, testo: 'nota di prova' });
+    R.info.attese = { persone: Object.keys(DB.people).length, famiglie: Object.keys(DB.families).length };
+    const e = await Albero.esporta(); R.nomeExport = e.nome; R.export = await b64(e.blob);
+    VIEW = 'nuclei'; ME = DB.meta.root; centra(ME);
+  } catch (e) { R.ko.push('ECCEZIONE ' + e.stack); }
+  return JSON.stringify(R);
+})()

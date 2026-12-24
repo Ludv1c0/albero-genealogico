@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Unisce i sorgenti di src/ nell'unico file da usare: albero-genealogico.html.
+Uso: python3 build.py"""
+from pathlib import Path
+
+radice = Path(__file__).resolve().parent
+src = radice / 'src'
+leggi = lambda n: (src / n).read_text(encoding='utf-8')
+
+css = '\n'.join(leggi(n) for n in ['base.css', 'viste.css', 'extra.css'])
+js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'file.js'])
+assert '</script' not in js.lower()
+html = leggi('pagina.html').replace('/*CSS*/', css).replace('/*JS*/', "'use strict';\n" + js)
+(radice / 'albero-genealogico.html').write_text(html, encoding='utf-8')
+print('Creato albero-genealogico.html (%d KB)' % (len(html.encode()) // 1024))
+
+# copie per la pubblicazione online: solo il programma, nessun dato
+for dest in ['online/public/index.html', 'online/google/index.html']:
+    d = radice / dest
+    d.parent.mkdir(parents=True, exist_ok=True)
+    d.write_text(html, encoding='utf-8')
+print('Aggiornate le copie in online/')

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- nessuna risorsa esterna: il programma funziona offline e i dati non escono dal computer -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; form-action 'none'; base-uri 'none'">
+<title>Albero genealogico</title>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div class="start" id="start">
+  <div class="card">
+    <h2 style="font-size:28px">Albero genealogico</h2>
+    <p class="lead">Carica il tuo database Gramps per cominciare. Il file resta su questo computer.</p>
+    <div class="drop-zone" id="dz">
+      <p style="margin:0 0 12px">Trascina qui un file <b>.gramps</b> o <b>.gpkg</b>, oppure</p>
+      <label class="btn primary" style="display:inline-block;cursor:pointer">Scegli il file<input id="file" type="file" accept=".gramps,.gpkg,.xml,.gz" hidden></label>
+      <p class="note" style="margin:12px 0 0">In Gramps: Albero genealogico → Esporta → «Gramps XML».</p>
+    </div>
+    <button class="btn" id="nuovo">Inizia un albero vuoto</button>
+    <p class="errore" id="startmsg"></p>
+    <div id="riprendi" hidden></div>
+  </div>
+</div>
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><b>Albero genealogico</b><span id="nomefile"></span></div>
+    <div class="search"><input id="q" type="search" placeholder="Cerca una persona…" autocomplete="off" aria-label="Cerca una persona"><div id="qdrop" class="drop" hidden></div></div>
+    <button class="btn" id="principale" title="Cambia la persona principale dell'albero">★</button>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <span class="stato" id="stato"></span>
+      <button class="btn" id="undo" title="Annulla (Ctrl/Cmd+Z)">↶</button>
+      <button class="btn" id="redo" title="Ripeti">↷</button>
+      <button class="btn primary" id="scarica" title="Ctrl/Cmd+S">⬇ Scarica</button>
+      <button class="btn" id="auto"></button>
+      <button class="btn" id="chiudi">Chiudi</button>
+    </div>
+  </header>
+  <div class="avvisoauto" id="avvisoauto"></div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Viste">
+    <button role="tab" data-v="nuclei">Nuclei familiari</button>
+    <button role="tab" data-v="antenati">Antenati</button>
+    <button role="tab" data-v="fan">Ventaglio</button>
+    <button role="tab" data-v="discendenti">Discendenti</button>
+    <button role="tab" data-v="tutto">Albero completo</button>
+    <button role="tab" data-v="liste">Elenchi e ricerca</button>
+    <button role="tab" data-v="rami">Rami</button>
+    <button role="tab" data-v="rel">Relazioni</button>
+    <button role="tab" data-v="calc">Gradi di parentela</button>
+    <button role="tab" data-v="life">Linee di vita</button>
+    <button role="tab" data-v="map">Luoghi</button>
+    <button role="tab" data-v="story">Storie</button>
+  </nav>
+  <div id="banner" class="banner" role="status" hidden></div>
+  <div class="layout">
+    <main class="main" id="main" aria-live="polite"></main>
+    <aside id="side"></aside>
+  </div>
+</div>
+<button id="aib0" class="bolla" title="Assistente AI" aria-label="Assistente AI" hidden>✨</button>
+<section id="aip" aria-label="Assistente AI" hidden></section>
+<div id="dlg" hidden></div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

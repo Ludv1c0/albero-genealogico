@@ -1,0 +1,17 @@
+# MAI pubblicare dati familiari
+dati/
+*.gramps
+*.gpkg
+*.ged
+*.zip
+*.json
+!online/google/package.json
+!online/firebase.json
+.claude/
+.handoff/
+node_modules/
+.DS_Store
+
+# documentazione e schermate: restano solo in locale, non si pubblicano
+*.md
+docs/
