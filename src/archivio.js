@@ -8,6 +8,12 @@ const ARCHIVIO = (function () {
   // solo questi tipi si aprono nel browser: gli altri (anche HTML o SVG) si scaricano e basta
   const VISIBILI_QUI = /^(image\/(jpeg|png|gif|webp|bmp)|application\/pdf)$/;
   const eImmagine = m => /^image\/(jpeg|png|gif|webp|bmp)$/.test(m.mime);
+  // facoltativo e SPENTO di partenza: si attiva a mano, dopo aver letto l'avviso
+  const CHIAVE = 'albero-archivio';
+  const AVVISO = 'ATTENZIONE: con foto o documenti il database NON va considerato recuperabile da Telegram (oltre 20 MB il bot non può più riscaricarlo). Conserva sempre il file .gpkg sul tuo computer.';
+  let acceso = false;
+  try { acceso = localStorage.getItem(CHIAVE) === '1'; } catch (e) { /* resta spento */ }
+  function imposta(v) { acceso = v; try { v ? localStorage.setItem(CHIAVE, '1') : localStorage.removeItem(CHIAVE); } catch (e) { /* vale fino alla chiusura */ } render(); }
   const piccole = new Map();                       // anteprime (data:), per scheda, albero e immagini salvate
   let inCorso = 0;
 
@@ -41,9 +47,9 @@ const ARCHIVIO = (function () {
     // da ora il database è un pacchetto .gpkg: non si riscrive più un vecchio file .gramps
     if (SALVA.auto && !/\.gpkg$/i.test(SALVA.auto.name)) {
       SALVA.auto = null; clearTimeout(SALVA.timer); statoSalvataggio();
-      setBanner('Ora l’albero contiene dei file: va salvato come .gpkg. Premi «Scarica» per non perderli.', true);
     }
     aggiorna();
+    setBanner(AVVISO, true);
   }
 
   function apriFileArchivio(m) {
@@ -71,12 +77,15 @@ const ARCHIVIO = (function () {
       const dove = `data-tipo="${x.tipo}" data-oid="${esc(x.oid)}" data-mid="${esc(x.m.id)}"`, img = mini(x.m), c = voce(x.m.src);
       return `<li><button type="button" class="arch" data-arch="apri" ${dove}>${img ? `<img src="${img}" alt="">` : `<span class="ico">${c ? '📄' : '⚠'}</span>`}<span data-nt>${esc(x.m.descr)}</span></button>
         <small>${x.di ? esc(x.di) : ''}${c ? '' : ' · file non incluso'}</small>
-        ${x.tipo === 'person' && eImmagine(x.m) ? (prima && prima.id === x.m.id ? '<span class="badge">Foto profilo</span>' : `<button type="button" class="linkino" data-arch="profilo" ${dove}>usa come foto profilo</button>`) : ''}
+        ${x.tipo === 'person' && eImmagine(x.m) ? (prima && prima.id === x.m.id ? '<span class="badge">Foto profilo</span>' : !acceso ? '' : `<button type="button" class="linkino" data-arch="profilo" ${dove}>usa come foto profilo</button>`) : ''}
         <button type="button" class="linkino" data-arch="togli" ${dove}>togli</button></li>`;
     }).join('');
-    return `<div class="grp" id="archivio"><h3>Archivio</h3>${righe ? `<ul class="archl">${righe}</ul>` : '<p class="note">Nessun file: foto, atti, registri di bordo, lettere.</p>'}
+    const elenco = righe ? `<ul class="archl">${righe}</ul>` : '';
+    if (!acceso) return `<div class="grp" id="archivio"><h3>Archivio</h3>${elenco}<p class="note">Il caricamento di foto e documenti è disattivato.</p><button type="button" class="linkino" data-arch="attiva">Attiva foto e documenti…</button></div>`;
+    return `<div class="grp" id="archivio"><h3>Archivio</h3>${elenco || '<p class="note">Nessun file: foto, atti, registri di bordo, lettere.</p>'}
       <label class="archdove">Collega a <select id="archdove"><option value="person|${esc(p.id)}">la persona</option>${eventi.map(e => `<option value="event|${esc(e.id)}">${esc(e.tn + (e.y ? ' ' + e.y : ''))}</option>`).join('')}</select></label>
-      <label class="btn">+ Aggiungi foto o documento<input type="file" id="archfile" multiple hidden></label></div>`;
+      <label class="btn">+ Aggiungi foto o documento<input type="file" id="archfile" multiple hidden></label>
+      <p class="note archavviso"><b>${AVVISO}</b></p><button type="button" class="linkino" data-arch="spegni">disattiva</button></div>`;
   }
 
   document.addEventListener('change', e => {
@@ -87,11 +96,13 @@ const ARCHIVIO = (function () {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-arch]'); if (!b) return;
     const { tipo, oid, mid } = b.dataset, az = b.dataset.arch;
+    if (az === 'attiva') { conferma('Attivare foto e documenti?', AVVISO, 'Ho capito, attiva', () => imposta(true)); return; }
+    if (az === 'spegni') { imposta(false); return; }
     if (az === 'profilo') { G.tx('foto profilo', () => G.op.profilo(oid, mid)); aggiorna(); return; }
     const x = diPersona(P(FOCUS)).find(x => x.tipo === tipo && x.oid === oid && x.m.id === mid); if (!x) return;
     if (az === 'apri') apriFileArchivio(x.m);
     else conferma('Togliere il file?', 'Viene tolto da qui. Con ↶ si torna indietro.', 'Togli', () => { G.tx('file tolto', () => G.op.stacca(tipo, oid, mid)); aggiorna(); });
   });
 
-  return { sezione, fotoProfilo, allega };
+  return { sezione, fotoProfilo, allega, imposta, AVVISO };
 })();

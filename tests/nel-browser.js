@@ -463,6 +463,12 @@
       const atto = new File(['%PDF-1.4 prova'], 'registro di Ellis Island.pdf', { type: 'application/pdf' });
       const chi = Object.values(DB.people).find(p => p.ev.length && p.fc.length).id;
       select(chi); setView('nuclei'); centra(chi);
+      localStorage.removeItem('albero-archivio'); ARCHIVIO.imposta(false);
+      t('archivio: di partenza il caricamento è spento', !document.getElementById('archfile') && !!document.querySelector('[data-arch="attiva"]'));
+      document.querySelector('[data-arch="attiva"]').click();
+      t('archivio: prima di attivare avvisa che Telegram non basta', /NON va considerato recuperabile/.test(document.getElementById('dlg').textContent) && !document.getElementById('archfile'));
+      document.getElementById('si').click();
+      t('archivio: dopo la conferma si può caricare, con l\'avviso in vista', !!document.getElementById('archfile') && !!document.querySelector('.archavviso'));
       await ARCHIVIO.allega('person', chi, [atto, foto]);
       await ARCHIVIO.allega('event', DB.people[chi].ev[0].id, [atto]);
       await new Promise(ok => setTimeout(ok, 700));
@@ -504,6 +510,7 @@
       imposta('su', 0); imposta('giu', 0); imposta('linea', 'tutte');
       t('su misura: zero generazioni mostra la sola persona', persone().size === 1);
       imposta('su', 3); imposta('giu', 3); imposta('coniugi', true);
+      ARCHIVIO.imposta(false);
       await G.apri(await salvato.blob.arrayBuffer(), primoNome); aggiorna(); setView('nuclei');
     }
     // ---- lingue

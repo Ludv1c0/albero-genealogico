@@ -334,6 +334,7 @@ function maschera() {
       <label>Indirizzo del ponte<input id="tgponte" autocomplete="off" value="${esc(c.ponte || '')}" placeholder="http://127.0.0.1:8793"></label></details>
     <label class="chk"><input type="checkbox" id="tgauto"${c.auto || (daAvvio && !c.token) ? ' checked' : ''}> Invia un backup <b>a ogni modifica</b></label>
     <p class="note">⚠ Il database (<b>anche i dati di persone viventi</b>) viene inviato ai <b>server di Telegram</b>, non cifrato da questo programma: valgono le condizioni e la privacy policy di Telegram, e non ci si assume alcuna responsabilità. Token e chat id restano <b>solo in questo browser</b>.</p>
+    <p class="note"><b>${ARCHIVIO.AVVISO}</b></p>
     <p class="note" id="tgstato">${esc(S.errore || S.stato)}</p>
     <div class="azioni"><button type="button" class="btn danger" id="tgvia">Cancella</button>${daAvvio ? '' : '<button type="button" class="btn" id="tgora">Invia ora</button>'}
       <button type="button" class="btn" id="tgsalva">${daAvvio ? 'Collega soltanto' : 'Salva'}</button><button type="button" class="btn${daAvvio ? ' primary' : ''}" id="tgprendi">${daAvvio ? 'Collega e apri l\'ultimo backup' : '⤓ Recupera l\'ultimo file'}</button></div>`,

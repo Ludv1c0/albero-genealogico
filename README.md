@@ -42,6 +42,12 @@ maternal one, and whether to include siblings and partners.
 
 ## Photos and documents
 
+> **Warning: with photos or documents, do not count on recovering your database from Telegram.** A bot
+> cannot download files over 20 MB. Always keep the `.gpkg` file on your own computer.
+
+**Uploading is optional and switched off by default**: turn it on in a person’s Archive section, after
+confirming the warning. Files already in an opened database are shown in any case.
+
 Every person has an **Archive**: add photos, certificates, a passenger list, letters, and attach them
 to the person or to one event (for example an emigration). The first picture is the profile photo,
 shown in the panel and in the tree. Files are stored as Gramps media objects inside a **`.gpkg`**
