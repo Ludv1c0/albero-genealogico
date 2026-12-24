@@ -200,7 +200,8 @@ CORS on that address). The program shows which file is in the chat and its date:
 Telegram and choose it. If you prefer it automatic, run
 [`tools/ponte-telegram.py`](tools/ponte-telegram.py) on your computer and enter
 `http://127.0.0.1:8793` in the Telegram settings: it listens only on your machine, forwards only that
-download to Telegram and writes nothing down. Chrome may ask to allow access to the local network.
+download to Telegram and writes nothing down. From the online page Chrome asks to let the site access apps on
+your device: allow it, or the bridge cannot be reached.
 
 A bot also never sees what **it** sent itself, nor what other bots sent, unless the message is pinned.
 If a script posts your files with the same bot, pin them or forward them in the chat.

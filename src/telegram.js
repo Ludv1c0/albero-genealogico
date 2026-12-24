@@ -151,7 +151,7 @@ async function scaricaDa(c, t) {
   let r;
   try { r = await fetch((c.ponte || 'https://api.telegram.org') + '/file/bot' + c.token + '/' + f.file_path, { credentials: 'omit', referrerPolicy: 'no-referrer' }); }
   catch (e) {
-    const x = new Error(c.ponte ? 'Il ponte non risponde: controlla che sia avviato e che l\'indirizzo sia giusto.' : 'Telegram non permette alle pagine web di scaricare i file.');
+    const x = new Error(c.ponte ? 'Il ponte non risponde: controlla che sia avviato e che l\'indirizzo sia giusto. Se il browser chiede di accedere alle app su questo dispositivo, consentilo.' : 'Telegram non permette alle pagine web di scaricare i file.');
     x.bloccato = t; throw x;
   }
   if (!r.ok) throw new Error('scaricamento non riuscito (' + r.status + ')');
