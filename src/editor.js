@@ -343,7 +343,24 @@ function dlgNuovaPersona() {
 }
 
 // ---------------------------------------------------------------- modifica persona
-const TIPI_EVENTO = () => [...new Set([...Object.keys(G.EV_IT), ...Object.values(DB.people).flatMap(p => p.ev.map(e => e.tipo)), ...Object.values(DB.families).flatMap(f => f.evd.map(e => e.tipo))])].filter(Boolean);
+// tipi di evento, raggruppati: nel file resta il nome di Gramps, a schermo solo la lingua scelta
+const GRUPPI_EVENTO = {
+  person: [['Vita', ['Birth', 'Baptism', 'Christening', 'Adopted', 'Confirmation', 'First Communion', 'Death', 'Cause Of Death', 'Burial', 'Cremation']],
+    ['Casa e spostamenti', ['Residence', 'Emigration', 'Immigration', 'Naturalization', 'Census']],
+    ['Studio e lavoro', ['Education', 'Graduation', 'Degree', 'Occupation', 'Retirement', 'Military Service', 'Ordination']],
+    ['Documenti e altro', ['Will', 'Probate', 'Property', 'Religion', 'Medical Information']]],
+  family: [['Coppia', ['Marriage', 'Engagement', 'Relationship Start', 'Divorce', 'Annulment', 'Relationship End']],
+    ['Casa e spostamenti', ['Residence', 'Census']]]
+};
+function sceltaTipo(tipoOgg, attuale) {
+  const gruppi = GRUPPI_EVENTO[tipoOgg] || GRUPPI_EVENTO.person, noti = new Set(Object.keys(G.EV_IT));
+  const usati = [...Object.values(tipoOgg === 'family' ? DB.families : DB.people).flatMap(x => (x.evd || x.ev || []).map(e => e.tipo)), attuale];
+  const propri = [...new Set(usati)].filter(t => t && !gruppi.some(g => g[1].includes(t)) && (t === attuale || !noti.has(t)));
+  const voce = t => `<option value="${esc(t)}"${t === attuale ? ' selected' : ''}>${esc(G.nomeEvento(t))}</option>`;
+  const gruppo = (n, l) => `<optgroup label="${esc(I18N.t(n))}">${l.map(voce).join('')}</optgroup>`;
+  return `<label>Tipo di evento<select id="et"><option value="">scegli…</option>${gruppi.map(g => gruppo(...g)).join('')}${propri.length ? gruppo('Altri usati in questo albero', propri) : ''}<option value="*">Altro (scrivi tu)…</option></select></label>
+    <label id="etl" hidden>Nome del nuovo tipo<input id="eta" autocomplete="off"></label>`;
+}
 
 function dlgPersona(pid, scheda) {
   scheda = scheda || 'base';
@@ -454,15 +471,19 @@ function dlgPersona(pid, scheda) {
 }
 
 function dlgEvento(tipoOgg, oid, ev, torna) {
-  const def = tipoOgg === 'family' ? 'Marriage' : 'Residence';
   dlg(ev ? 'Modifica evento' : 'Nuovo evento', `
-    ${inp('et', 'Tipo (scegli o scrivine uno)', ev ? ev.tipo : def, 'list="tipiev"')}<datalist id="tipiev">${TIPI_EVENTO().map(t => `<option value="${esc(t)}">${esc(G.nomeEvento(t))}</option>`).join('')}</datalist>
+    ${sceltaTipo(tipoOgg, ev ? ev.tipo : '')}
     <h3>Data</h3>${campiData('e', ev && ev.data)}${inp('el', 'Luogo', ev ? placeName(ev.p) : '', 'list="luoghi"')}${inp('ed', 'Descrizione', ev ? ev.desc : '')}${listaLuoghi()}
     <div class="azioni"><button class="btn" id="no">Indietro</button><button class="btn primary" id="ok">Salva</button></div>`,
   d => {
     montaDate(d);
     $('#no').onclick = torna;
-    $('#ok').onclick = () => esegui('Evento salvato', () => G.op.evento(tipoOgg, oid, { id: ev && ev.id, tipo: val('et'), data: leggiCampiData('e'), luogo: val('el'), desc: val('ed') }), () => { aggiorna(); torna(); });
+    $('#et').onchange = () => { $('#etl').hidden = val('et') !== '*'; if (val('et') === '*') $('#eta').focus(); };
+    $('#ok').onclick = () => {
+      const tipo = val('et') === '*' ? val('eta').trim() : val('et');
+      if (!tipo) { $('#derr').textContent = 'Scegli il tipo di evento.'; $('#derr').hidden = false; return; }
+      esegui('Evento salvato', () => G.op.evento(tipoOgg, oid, { id: ev && ev.id, tipo, data: leggiCampiData('e'), luogo: val('el'), desc: val('ed') }), () => { aggiorna(); torna(); });
+    };
   });
 }
 

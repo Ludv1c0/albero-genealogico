@@ -762,6 +762,22 @@
       t('il menu cambia vista', VIEW === 'fan');
       INTERFACCIA.ripristina(); ricordaVista('tutto'); setView('nuclei');
     }
+    {
+      // ---- tipo di evento: tendina raggruppata, vuota di partenza, solo nella lingua scelta
+      const tenuto = G.xml();
+      dlgEvento('person', ME, null, chiudiDlg);
+      const et = document.getElementById('et'), opz = () => [...et.options];
+      t('evento: nessun tipo precompilato', et.tagName === 'SELECT' && et.value === '');
+      t('evento: voci raggruppate, senza il nome inglese', et.querySelectorAll('optgroup').length >= 4 && opz().some(o => o.value === 'Residence' && o.textContent === 'Residenza') && !opz().some(o => o.textContent === 'Residence'));
+      const n0 = DB.people[ME].ev.length; document.getElementById('ok').click();
+      t('evento: senza tipo non si salva', DB.people[ME].ev.length === n0 && !document.getElementById('derr').hidden);
+      et.value = '*'; et.dispatchEvent(new Event('change'));
+      document.getElementById('eta').value = 'Pellegrinaggio'; document.getElementById('ok').click();
+      t('evento: si può scrivere un tipo nuovo', DB.people[ME].ev.some(e => e.tipo === 'Pellegrinaggio'));
+      dlgEvento('person', ME, null, chiudiDlg);
+      t('e poi compare nella tendina', [...document.getElementById('et').options].some(o => o.value === 'Pellegrinaggio'));
+      chiudiDlg(); await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
     const codici = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'de', 'ja'];
