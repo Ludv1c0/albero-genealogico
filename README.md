@@ -14,6 +14,26 @@ It contains no family data. You load your own database each time, and it stays w
 
 All screenshots show a **fictional family with randomly generated names**.
 
+> **This is an independent project. It is not Gramps and has no connection with it**: it is not
+> made, endorsed, supported or reviewed by the Gramps project.
+
+## What the Gramps format is
+
+[Gramps](https://gramps-project.org) is a free and open-source genealogy program (GPL licence),
+developed by its own community. **Gramps XML** is the open format it uses to export and exchange a
+family tree:
+
+- a `.gramps` file is plain **XML text**, usually compressed with gzip: with the right tool anyone can
+  open and read it;
+- a `.gpkg` file is a compressed package holding the same XML plus photos and documents;
+- its structure (people, families, events, places, sources, notes, media) is **publicly documented**
+  by the Gramps project, so any program can read and write it without permission or fees.
+
+This editor only **reads and writes files in that format**. It was written independently, contains no
+Gramps code, and does not replace Gramps. The name “Gramps” appears here only to say which files the
+program works with, and belongs to its project. Please do not ask the Gramps community for help with
+this program.
+
 ## Why a different path
 
 Most family tree services are closed: your research lives on their servers, in their format, under
@@ -108,7 +128,8 @@ smallest text will be and warns you when it gets hard to read. Styles: classic, 
 futuristic, black and white. Print them, save as PDF, or download **PNG** or **SVG**.
 
 The **birthday calendar** can show everyone, only the living, or only the deceased; for the deceased
-you choose whether to print the birth date alone or birth and death.
+you choose whether to print the birth date, the death date or both — for example only the birthdays
+of the living plus the death dates of the deceased. Wedding anniversaries can be left out.
 
 Certificates and keepsakes are **decorative and have no legal value**. Medieval and futuristic
 titles use fonts found on your computer, so they may look different elsewhere. Script font:
@@ -195,6 +216,10 @@ the downloaded file (then **any site** you visit can query it while it runs).
 
 The database is then sent after every change and pinned.
 
+**Permissions in one click.** In the Telegram settings, **“Check and grant permissions”** makes the
+browser ask for access, then lists what works and how to fix the rest (bridge, group privacy,
+pinning).
+
 **Downloading needs one extra step.** Telegram does not allow web pages to download bot files (no
 CORS on that address). The program shows which file is in the chat and its date: download it in
 Telegram and choose it. If you prefer it automatic, run
@@ -273,4 +298,5 @@ including data about other people. Always keep a copy of your database.
 Licensed under
 [Creative Commons Attribution-NonCommercial-ShareAlike 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):
 you may use, modify and redistribute it with attribution, **never for profit**, under the same
-licence. Gramps is an independent project: this program is not affiliated with it.
+licence. This program is in **no way related** to the Gramps project (see
+[above](#what-the-gramps-format-is)).

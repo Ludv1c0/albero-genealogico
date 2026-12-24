@@ -335,6 +335,16 @@
       t('alla riapertura dice data e ora dell\'ultimo che vede, o lo carica', /L'ultimo database che vedo è del .+ alle \d\d:\d\d/.test(($id('tgnota') || {}).textContent || '') || /più recente/.test($id('dlg').textContent), ($id('tgnota') || {}).textContent);
       chiudiDlg(); TG.azzera(); t('cambiando file l\'avviso sparisce', !$id('tgnota'));
       // ---- Telegram non lascia scaricare i file: si sceglie a mano, oppure si passa dal ponte
+      // ---- controllo dei permessi con un clic
+      window.fetch = async (u, o) => (u === 'http://127.0.0.1:8793/ping' ? new Response('ponte') : /getMe/.test(u) ? risposta({ ok: true, result: { can_read_all_group_messages: true } }) : window.__lim(u, o));
+      window.__lim = async (u, o) => (/getChatMember/.test(u) ? risposta({ ok: true, result: { status: 'member' } }) : /getChat\?/.test(u) ? risposta({ ok: true, result: { type: 'supergroup', title: 'Prova', permissions: { can_pin_messages: false } } }) : conLimiti(u, o));
+      localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5' })); TG.maschera(); $id('tgperm').click(); await un(400);
+      const esito = $id('tgesito').textContent;
+      t('permessi: ponte trovato e scritto nel campo', /Ponte raggiunto/.test(esito) && $id('tgponte').value === 'http://127.0.0.1:8793', esito);
+      t('permessi: dice che il bot non può fissare e come fare', /non può fissare/.test(esito) && /legge i messaggi/.test(esito), esito);
+      window.fetch = async (u, o) => { if (/\/ping/.test(u)) throw new TypeError('Failed to fetch'); return window.__lim(u, o); };
+      $id('tgperm').click(); await un(400);
+      t('permessi: ponte spento, lo dice', /Ponte non avviato/.test($id('tgesito').textContent), $id('tgesito').textContent); chiudiDlg();
       window.fetch = conLimiti;
       const indirizzi = [];
       window.fetch = async (u, o) => {
@@ -426,14 +436,25 @@
       t('disegno ' + tipo, !new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror') && !/NaN|undefined|\[object/.test(svg), svg.match(/.{60}(NaN|undefined|\[object).{40}/));
     }
     const vociCal = () => (STAMPE.disegna().svg.match(/>[✶†] /g) || []).length;
-    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', con_morte: true }); const tutti = vociCal();
-    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', con_morte: false }); const nascite = vociCal();
+    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', date_defunti: 'entrambe' }); const tutti = vociCal();
+    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', date_defunti: 'nascita' }); const nascite = vociCal();
     api('crea_stampa', { tipo: 'calendario', chi: 'vivi' }); const vivi = STAMPE.disegna().svg;
-    api('crea_stampa', { tipo: 'calendario', chi: 'morti', con_morte: false }); const morti = STAMPE.disegna().svg;
+    api('crea_stampa', { tipo: 'calendario', chi: 'morti', date_defunti: 'nascita' }); const morti = STAMPE.disegna().svg;
     t('calendario: senza date di morte ci sono meno voci', nascite < tutti && !/>† /.test(morti), nascite + ' ' + tutti);
     t('calendario: i soli vivi non hanno date di morte', !/>† /.test(vivi));
-    STAMPE.imposta({ chi: 'tutti', con_morte: true }); setView('stampe');
+    STAMPE.imposta({ chi: 'tutti', date_defunti: 'entrambe' }); setView('stampe');
     t('calendario: le due scelte sono nella barra', !!$('#stchi') && !!$('#stmorte'));
+    {
+      // compleanno dei vivi + data di morte dei defunti, senza nozze
+      const svg = opz => { api('crea_stampa', Object.assign({ tipo: 'calendario', anniversari: false }, opz)); return STAMPE.disegna().svg; };
+      const voci = (s, segno) => (s.match(new RegExp('>' + segno + ' [^<]*', 'g')) || []).filter(v => !v.includes('    ')).sort().join();   // senza la legenda
+      const soloVivi = svg({ chi: 'vivi' }), misto = svg({ chi: 'tutti', date_defunti: 'morte' }), soloDefunti = svg({ chi: 'morti', date_defunti: 'morte' });
+      const n = (s, g) => voci(s, g).split(',').filter(Boolean).length, dette = [n(soloVivi, '✶'), n(misto, '✶'), n(soloDefunti, '†'), n(misto, '†'), n(soloDefunti, '✶'), n(misto, '⚭'), (misto.match(/>\+\d+</g) || []).join()];
+      // i mesi affollati si troncano (+N): in quel caso basta che non compaia nulla di estraneo
+      const dentro = (a, b) => voci(a[0], a[1]).split(',').every(v => !v || voci(b, a[1]).includes(v));
+      t('calendario: compleanni solo dei vivi e date di morte dei defunti', dentro([misto, '✶'], soloVivi) && dentro([misto, '†'], soloDefunti) && n(misto, '†') > 0 && !n(soloDefunti, '✶') && !n(misto, '⚭'), dette.join(' '));
+      STAMPE.imposta({ anniversari: true, date_defunti: 'entrambe', chi: 'tutti' });
+    }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
     const codici = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'de', 'ja'];

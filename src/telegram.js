@@ -277,6 +277,41 @@ function sorveglia() {
 setInterval(sorveglia, PERIODO);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sorveglia(); });
 
+// ---------------------------------------------------------------- permessi
+const PONTE = 'http://127.0.0.1:8793';
+async function permessoNegato() {
+  for (const name of ['loopback-network', 'local-network-access']) {
+    try { return (await navigator.permissions.query({ name })).state === 'denied'; } catch (e) { /* nome non conosciuto da questo browser */ }
+  }
+  return false;
+}
+/** chiama il ponte (cosi' il browser chiede il permesso) e controlla cosa puo' fare il bot */
+async function controllaPermessi(x, scrivere) {
+  const addr = x.ponte || PONTE;
+  let ponte = false;
+  scrivere(['Se il browser chiede il permesso, premi «Consenti».']);
+  try { const r = await fetch(addr + '/ping', { credentials: 'omit', referrerPolicy: 'no-referrer' }); ponte = r.ok && (await r.text()) === 'ponte'; } catch (e) { /* spento o bloccato */ }
+  const righe = [ponte ? '✓ Ponte raggiunto: scaricamento automatico attivo.'
+    : await permessoNegato() ? '✗ Il browser blocca l\'accesso al ponte: clicca l\'icona a sinistra dell\'indirizzo → Impostazioni sito → consenti «App sul dispositivo», poi ricarica.'
+    : '○ Ponte non avviato (facoltativo): senza, i file li scarichi da Telegram e li scegli qui.'];
+  if (x.token && x.chat) {
+    try {
+      const chat = await api(x.token, 'getChat?chat_id=' + encodeURIComponent(x.chat)), gruppo = /group/.test(chat.type);
+      righe.push('✓ Il bot è nella chat «' + (chat.title || chat.first_name || x.chat) + '».');
+      if (gruppo) righe.push((await api(x.token, 'getMe')).can_read_all_group_messages ? '✓ Il bot legge i messaggi del gruppo.'
+        : '✗ Privacy del bot attiva: in @BotFather usa /setprivacy → Disable, poi togli e rimetti il bot nel gruppo.');
+      let fissa = chat.type === 'private';
+      if (!fissa) {
+        const io = await api(x.token, 'getChatMember?chat_id=' + encodeURIComponent(x.chat) + '&user_id=' + x.token.split(':')[0]);
+        fissa = io.status === 'creator' || (io.status === 'administrator' && (io.can_pin_messages || io.can_edit_messages)) || (io.status === 'member' && !!(chat.permissions && chat.permissions.can_pin_messages));
+      }
+      righe.push(fissa ? '✓ Il bot può fissare i backup.' : '✗ Il bot non può fissare: in Telegram apri il gruppo → Modifica → Permessi → attiva «Fissare messaggi».');
+    } catch (e) { righe.push(e.message); }
+  }
+  scrivere(righe);
+  return ponte ? addr : '';
+}
+
 // ---------------------------------------------------------------- maschera
 function maschera() {
   const c = leggi(), daAvvio = !$('#start').hidden;
@@ -292,6 +327,8 @@ function maschera() {
     <label>Token del bot<input id="tgtoken" type="password" autocomplete="off" value="${esc(c.token || '')}" placeholder="123456:ABC…"></label>
     <label>Chat id<input id="tgchat" autocomplete="off" value="${esc(c.chat || '')}" placeholder="es. 123456789"></label>
     <p><button type="button" class="linkino" id="tgtrova">Trova il chat id</button></p>
+    <p><button type="button" class="btn" id="tgperm">✔ Controlla e consenti i permessi</button></p>
+    <ul id="tgesito" class="tgesito" hidden></ul>
     <details class="tgaiuto"${c.ponte ? ' open' : ''}><summary><b>Scaricamento automatico (facoltativo)</b></summary>
       <p>Telegram <b>non permette</b> alle pagine web di scaricare i file: senza altro, li scarichi dall'app e li scegli qui. Per farlo in automatico avvia sul <b>tuo computer</b> il programmino <a href="https://github.com/Ludv1c0/albero-genealogico/blob/main/tools/ponte-telegram.py" target="_blank" rel="noopener noreferrer">ponte-telegram.py ↗</a> e scrivi qui il suo indirizzo.</p>
       <label>Indirizzo del ponte<input id="tgponte" autocomplete="off" value="${esc(c.ponte || '')}" placeholder="http://127.0.0.1:8793"></label></details>
@@ -312,6 +349,13 @@ function maschera() {
     const lavora = async (b, fn) => { b.disabled = true; try { await fn(); } catch (e) { if ($('#derr')) no(e.message); else setBanner(e.message, true); } finally { b.disabled = false; } };
     $('#tgsalva').onclick = () => { const x = campi(); if (!x) return; scrivi(x); S.errore = ''; chiudiDlg(); pulsante(); if (x.auto) setBanner('Backup su Telegram attivo: parte dopo ogni modifica.'); };
     $('#tgvia').onclick = () => { try { localStorage.removeItem(K); } catch (e) {} clearTimeout(S.timer); S.errore = S.stato = ''; S.ora = 0; chiudiNota(); chiudiDlg(); pulsante(); setBanner('Token e chat id cancellati da questo browser.'); };
+    $('#tgperm').onclick = e => lavora(e.target, async () => {
+      const x = { token: $('#tgtoken').value.trim(), chat: $('#tgchat').value.trim(), ponte: $('#tgponte').value.trim().replace(/\/+$/, '') };
+      if (x.token && !tokenValido(x.token)) x.token = '';
+      const usato = await controllaPermessi(x, righe => { const u = $('#tgesito'); if (!u) return; u.hidden = false; u.innerHTML = righe.map(r => `<li>${esc(r)}</li>`).join(''); });
+      // il ponte trovato si scrive da solo nel campo: basta salvare
+      if (usato && $('#tgponte')) { $('#tgponte').value = usato; const s = leggi(); if (s.token) { s.ponte = usato; scrivi(s); } }
+    });
     $('#tgtrova').onclick = e => lavora(e.target, async () => {
       const token = $('#tgtoken').value.trim();
       if (!tokenValido(token)) return no('Inserisci prima il token.');

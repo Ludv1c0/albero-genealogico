@@ -43,6 +43,8 @@ class Ponte(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.ammessa():
             return self.rispondi(403)
+        if self.path == '/ping':   # serve al programma per sapere se il ponte e' raggiungibile
+            return self.rispondi(200, b'ponte')
         if not VIA.match(self.path):
             return self.rispondi(404)
         try:

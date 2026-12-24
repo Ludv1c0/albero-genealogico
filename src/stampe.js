@@ -30,7 +30,7 @@ const TEMI = {
   progetto: { nome: 'Futuro · progetto tecnico', stile: 'futuro', carta: '#f3f7fb', carta2: '#dbe7f3', inchiostro: '#0b2545', tenue: '#4a6789', oro: '#1565c0', oro2: '#e4572e', foglia: '#1565c0', legno: '#13315c', tinte: ['#1565c0', '#e4572e', '#0f8b8d', '#6a4c93'] },
   china: { nome: 'China (bianco e nero)', carta: '#ffffff', carta2: '#ffffff', inchiostro: '#111111', tenue: '#555555', oro: '#222222', foglia: '#777777', legno: '#222222', tinte: ['#222222', '#555555', '#3a3a3a', '#6a6a6a'] }
 };
-const OP = { tipo: 'albero', tema: 'pergamena', id: null, gen: 3, id2: null, chi: 'tutti', morte: true, carta: 'A4', titolo: '', dedica: '' };
+const OP = { tipo: 'albero', tema: 'pergamena', id: null, gen: 3, id2: null, chi: 'tutti', date: 'entrambe', nozze: true, carta: 'A4', titolo: '', dedica: '' };
 /** lato lungo del foglio stampabile, in millimetri */
 const CARTE = { A4: 285, A3: 408, A2: 582 };
 const PROFONDITA = ['', 'genitori', 'fino ai nonni', 'fino ai bisnonni', 'fino ai trisavoli', 'cinque generazioni'];
@@ -397,13 +397,15 @@ function casa(t, id) {
 function calendario(t, id) {
   const W = 1414, H = 1000, mesi = Array.from({ length: 12 }, () => []), ordine = vicini(id);
   const va = x => OP.chi === 'tutti' || (OP.chi === 'vivi') === !!P(x).live;
-  const morte = OP.chi !== 'vivi' && OP.morte;
+  // dei defunti si può mostrare la nascita, la morte o entrambe; i vivi hanno il compleanno
+  const morte = OP.chi !== 'vivi' && OP.date !== 'nascita', soloMorte = OP.date === 'morte';
   const metti = (e, segno, chi, peso) => { if (e && e.m >= 1 && e.m <= 12 && e.d) mesi[e.m - 1].push({ d: e.d, testo: segno + ' ' + chi + (e.y ? ' (' + e.y + ')' : ''), peso }); };
   ordine.forEach((x, i) => {
     const p = DB.people[x];
-    p.fs.map(F).forEach(f => { if ((f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
+    p.fs.map(F).forEach(f => { if (OP.nozze && (f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
     if (!va(x)) return;
-    metti(p.b, '✶', nome(x), i); if (morte) metti(p.d, '†', nome(x), i + ordine.length);
+    if (p.live || !soloMorte) metti(p.b, '✶', nome(x), i);
+    if (!p.live && morte) metti(p.d, '†', nome(x), i + (soloMorte ? 0 : ordine.length));
   });
   // le righe si stringono quando il mese è affollato
   const QUANTE = 18, righe = Math.max(10, Math.min(QUANTE, Math.max(...mesi.map(l => l.length)))), passo = 180 / righe, corpo = Math.min(14, passo - 1);
@@ -414,7 +416,7 @@ function calendario(t, id) {
     scelti.forEach((e, i) => { const yy = y + 50 + i * passo; s += testo(x + 32, yy, String(e.d), corpo, t.oro, { anchor: 'end', peso: 700 }) + testo(x + 42, yy, e.testo, corpo, t.inchiostro, { anchor: 'start', larg: 254, mio: true, min: 7 }); });
     if (l.length > QUANTE) s += testo(x + 290, y + 24, '+' + (l.length - QUANTE), 12, t.tenue, { anchor: 'end' });
   });
-  const legenda = ['✶ ' + tr('nascita'), '⚭ ' + tr('matrimonio')].concat(morte ? ['† ' + tr('ricordo')] : []).join('    ');
+  const legenda = [OP.chi !== 'morti' || !soloMorte ? '✶ ' + tr('nascita') : '', OP.nozze ? '⚭ ' + tr('matrimonio') : '', morte ? '† ' + tr('ricordo') : ''].filter(Boolean).join('    ');
   return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Calendario dei compleanni', 50) + testo(W / 2, 954, OP.dedica.trim() || legenda, 17, t.tenue, { mio: true }) };
 }
 
@@ -499,7 +501,8 @@ function imposta(o) {
   if (o.generazioni) OP.gen = Math.max(1, Math.min(5, o.generazioni));
   if (o.carta && CARTE[o.carta]) OP.carta = o.carta;
   if (['tutti', 'vivi', 'morti'].includes(o.chi)) OP.chi = o.chi;
-  if (o.con_morte != null) OP.morte = !!o.con_morte;
+  if (['nascita', 'morte', 'entrambe'].includes(o.date_defunti)) OP.date = o.date_defunti;
+  if (o.anniversari != null) OP.nozze = !!o.anniversari;
 }
 const scaricaStampaSvg = () => { const d = disegna(); scaricaBlob(new Blob([d.svg], { type: 'image/svg+xml' }), d.nome + '.svg'); };
 /** PNG ad alta risoluzione (circa A3 a 200 punti) */
@@ -536,7 +539,7 @@ function vistaHtml() {
     <div class="tessere">${Object.entries(TIPI).map(([k, [n, s]]) => `<button class="tessera${k === OP.tipo ? ' on' : ''}" data-st="${k}"><b>${esc(n)}</b><small>${esc(s)}</small></button>`).join('')}</div>
     <div class="stbar"><label>Persona <select id="stp">${opz(persone, id)}</select></label>
       ${OP.tipo === 'legame' ? `<label>Seconda persona <select id="stp2">${opz(persone, secondo(id))}</select></label>` : ''}
-      ${OP.tipo === 'calendario' ? `<label>Chi <select id="stchi">${opz([['tutti', 'Tutti'], ['vivi', 'Solo i vivi'], ['morti', 'Solo i defunti']], OP.chi)}</select></label>${OP.chi === 'vivi' ? '' : `<label>Date dei defunti <select id="stmorte">${opz([['no', 'Solo la nascita'], ['si', 'Nascita e morte']], OP.morte ? 'si' : 'no')}</select></label>`}` : ''}
+      ${OP.tipo === 'calendario' ? `<label>Chi <select id="stchi">${opz([['tutti', 'Tutti'], ['vivi', 'Solo i vivi'], ['morti', 'Solo i defunti']], OP.chi)}</select></label>${OP.chi === 'vivi' ? '' : `<label>Date dei defunti <select id="stmorte">${opz([['nascita', 'Solo la nascita'], ['morte', 'Solo la morte'], ['entrambe', 'Nascita e morte']], OP.date)}</select></label>`}<label>Anniversari di nozze <select id="stnozze">${opz([['si', 'Sì'], ['no', 'No']], OP.nozze ? 'si' : 'no')}</select></label>` : ''}
       <label>Colore <select id="stt">${opz(Object.entries(TEMI).map(([k, t]) => [k, t.nome]), OP.tema)}</select></label>
       ${massima() ? `<label>Profondità <select id="stg">${opz(PROFONDITA.slice(1, massima() + 1).map((n, i) => [String(i + 1), (i + 1) + ' · ' + n]), String(Math.min(OP.gen, massima())))}</select></label>` : ''}
       <label>Foglio <select id="stc">${opz(Object.keys(CARTE).map(k => [k, k]), OP.carta)}</select></label>
@@ -554,7 +557,8 @@ function collega() {
   $('#stp').onchange = e => { OP.id = e.target.value; rifai(); };
   if ($('#stp2')) $('#stp2').onchange = e => { OP.id2 = e.target.value; rifai(); };
   if ($('#stchi')) $('#stchi').onchange = e => { OP.chi = e.target.value; render(); };
-  if ($('#stmorte')) $('#stmorte').onchange = e => { OP.morte = e.target.value === 'si'; rifai(); };
+  if ($('#stmorte')) $('#stmorte').onchange = e => { OP.date = e.target.value; rifai(); };
+  if ($('#stnozze')) $('#stnozze').onchange = e => { OP.nozze = e.target.value === 'si'; rifai(); };
   $('#stt').onchange = e => { OP.tema = e.target.value; rifai(); };
   if ($('#stg')) $('#stg').onchange = e => { OP.gen = +e.target.value; rifai(); };
   $('#sti').oninput = e => { OP.titolo = e.target.value; rifai(); };
