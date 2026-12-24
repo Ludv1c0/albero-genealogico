@@ -286,7 +286,7 @@ function avvio() {
   applicaTema(salvato);
   $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
   $('#guida').onclick = dlgGuida; $('#guida0').onclick = dlgGuida;
-  $('#tg').onclick = TG.maschera; $('#tg0').onclick = TG.maschera; $('#tg0apri').onclick = TG.apriUltimo; TG.pulsante();
+  $('#tg').onclick = TG.maschera; $('#tgsalvaora').onclick = () => TG.inviaOra().catch(e => setBanner(e.message, true)); $('#tg0').onclick = TG.maschera; $('#tg0apri').onclick = TG.apriUltimo; TG.pulsante();
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || $('#app').hidden || !$('#dlg').hidden || !$('#aip').hidden) return;
     if (e.target.matches && e.target.matches('input,textarea,select')) return;

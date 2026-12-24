@@ -106,6 +106,13 @@ comando('aggiungi_parente', 'Aggiunge o collega un parente. Indicare `nuova` (pe
     lega(a.id, a.legame, altro, a);
     return { id: altro };
   }, W);
+comando('aggiungi_genitore', 'Aggiunge un genitore IN PIÙ (adottivo, nuovo compagno di un genitore, affidatario), anche oltre due e di qualsiasi sesso. Indicare `nuova` oppure `altro_id`.',
+  obj({ id: S('il figlio'), altro_id: S('persona esistente'), nuova: NUOVA, tipo_genitore: S('', { enum: ['Birth','Adopted','Stepchild','Foster','Unknown'] }), con: S('id del genitore già presente con cui fa coppia (facoltativo)') }, ['id']), a => {
+  serve(a.id); if (a.altro_id) serve(a.altro_id); else if (!a.nuova) throw new Error('Serve `nuova` oppure `altro_id`.');
+  const id = a.altro_id || creaPersona(a.nuova);
+  G.op.genitoreAggiuntivo(a.id, id, a.tipo_genitore || 'Stepchild', a.con || null);
+  return { id };
+}, W);
 comando('inserisci_genitore', 'Riempie il posto vuoto di padre o madre in una famiglia (casella tratteggiata).', obj({ figlio_id: S(''), ruolo: S('', { enum: ['father','mother'] }), famiglia_id: S('facoltativa'), altro_id: S(''), nuova: NUOVA }, ['figlio_id', 'ruolo']), a => {
   serve(a.figlio_id);
   const id = a.altro_id ? serve(a.altro_id).id : creaPersona(a.nuova);

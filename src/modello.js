@@ -482,6 +482,36 @@ const op = {
   },
   /** padre/madre con tipo di legame. Se il posto è già occupato (genitore biologico o
       illegittimo oltre a quello registrato) si crea una seconda famiglia di origine. */
+  /** un genitore IN PIÙ (adottivo, nuovo compagno di un genitore, affidatario…), senza toccare quelli che ci sono.
+      `conId`: il genitore già presente con cui fa coppia; il sesso non conta, i due posti sono solo posti. */
+  genitoreAggiuntivo(cid, gid, tipo, conId) {
+    const c = persona(cid), g = persona(gid), con = conId ? persona(conId) : null;
+    if (c === g || con === g) throw new Error('Una persona non può essere genitore di se stessa.');
+    if (eAntenato(c, g)) throw new Error('Legame impossibile: una persona diventerebbe antenata di se stessa.');
+    const sue = linkDi(c, 'childof');
+    if (sue.some(f => Object.values(genitori(f)).includes(g))) throw new Error('È già tra i genitori di questa persona.');
+    const opposto = s => s === 'father' ? 'mother' : 'father', attr = s => s === 'father' ? 'frel' : 'mrel';
+    const riga = f => figli(f, 'childref').find(r => r.getAttribute('hlink') === H(c));
+    let slot = slotPer(g), relCon = '';
+    if (con) {
+      const f = sue.find(f => Object.values(genitori(f)).includes(con));
+      const posto = f ? (linkUno(f, 'father') === con ? 'father' : 'mother') : slotPer(con);
+      slot = opposto(posto); relCon = (f && riga(f).getAttribute(attr(posto))) || '';
+    }
+    let fam = sue.find(f => !linkUno(f, slot) && linkUno(f, opposto(slot)) === con)      // c'è un posto libero accanto
+      || (con && linkDi(g, 'parentin').find(f => Object.values(genitori(f)).includes(con)));   // sono già una coppia
+    if (!fam) {
+      fam = creaFamiglia(); mettiGenitore(fam, slot, g);
+      if (con) mettiGenitore(fam, opposto(slot), con);
+      figlio(fam, 'rel').setAttribute('type', con ? 'Unmarried' : 'Unknown');
+    } else if (!Object.values(genitori(fam)).includes(g)) mettiGenitore(fam, slot, g);
+    mettiFiglio(fam, c);
+    const mio = linkUno(fam, 'father') === g ? 'father' : 'mother', r = riga(fam);
+    tipo && tipo !== 'Birth' ? r.setAttribute(attr(mio), tipo) : r.removeAttribute(attr(mio));
+    relCon ? r.setAttribute(attr(opposto(mio)), relCon) : r.removeAttribute(attr(opposto(mio)));
+    tocca(fam);
+    return idDi(fam);
+  },
   genitoreTipo(cid, gid, slot, tipo, tipoPrec) {
     const c = persona(cid), g = persona(gid), f = famFiglio(c);
     const attr = slot === 'father' ? 'frel' : 'mrel';

@@ -39,6 +39,8 @@ function render() {
   }
   const albero = VISTE_ALBERO.includes(VIEW);
   main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
+  if (!albero && VIEW !== 'fan' && PIENO) schermoIntero(false);
+  main.classList.toggle('pieno', PIENO);
   $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci' || VIEW === 'stampe');
   if (deselezionato()) SCHEDA_APERTA = false;
   $('#side').classList.toggle('aperta', SCHEDA_APERTA);

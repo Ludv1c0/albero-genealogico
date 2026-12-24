@@ -50,7 +50,7 @@ function sx(g, m, f, u) { return g === 'F' ? f : g === 'M' ? m : (u || m + '/' +
 function parentsOf(id) {
   const out = [];
   for (const fid of P(id).fc) { const f = F(fid); if (f.f) out.push(f.f); if (f.m) out.push(f.m); }
-  return out;
+  return [...new Set(out)];
 }
 function childrenOf(id) {
   const out = [];
@@ -336,11 +336,31 @@ function viewFan() {
     <div class="panelhead"><div><h2>Ventaglio degli avi</h2><div class="hint">Antenati di ${esc(fullName(P(root)))}: il lato paterno parte a destra, quello materno a sinistra. Tocca un settore per spostare il centro.</div></div></div>
     <div class="stage" style="margin-top:8px">
       <svg id="fansvg" role="img" aria-label="Ventaglio genealogico" preserveAspectRatio="xMidYMid meet"><defs>${defs}</defs>${svg}</svg>
-      <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Adatta</button></div>
+      <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Adatta</button>${tastoPieno()}</div>
     </div>
     ${hasAnc ? '' : '<div class="sec note">Per questa persona nei dati non risultano genitori: scegli un\'altra persona o apri la scheda Parenti.</div>'}
   </div>`;
 }
+// ---------------------------------------------------------------- albero a tutto schermo
+let PIENO = false;
+const tastoPieno = () => `<button data-pieno aria-pressed="${PIENO}">${PIENO ? '✕ Esci da schermo intero' : '⛶ Schermo intero'}</button>`;
+function schermoIntero(v) {
+  if (PIENO === v) return;
+  PIENO = v;
+  // dove il browser lo consente si nasconde anche la sua cornice; altrove (iPhone) basta il riquadro a tutta pagina
+  const r = document.documentElement;
+  try {
+    if (v && r.requestFullscreen) r.requestFullscreen().catch(() => {});
+    else if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* resta il riquadro a tutta pagina */ }
+  VB = null; ULTIMA_CHIAVE = ''; render();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-pieno]')) schermoIntero(!PIENO); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) schermoIntero(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && PIENO && $('#dlg').hidden && !document.getElementById('ctx')) { e.preventDefault(); e.stopImmediatePropagation(); schermoIntero(false); }
+}, true);
+
 function afterFan() {
   const svg = $('#fansvg'); if (!svg) return;
   const slots = svg.querySelectorAll('.arc').length;

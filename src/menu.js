@@ -16,8 +16,8 @@ function menuPersona(pid, x, y, elemento) {
   const nome = p.vuota ? 'Sconosciuto/a' : fullName(p);
   const apri = () => { if (!VISTE_ALBERO.includes(VIEW)) VIEW = 'nuclei'; centra(pid); };
   const voci = [
+    ['👪 Tutti i parenti e le diramazioni', () => dlgAggiungi(pid), 'principale'],
     'Cambia la parentela',
-    ['+ Aggiungi un parente…', () => dlgAggiungi(pid)],
     ['🔗 Collega a una persona già presente…', () => dlgCollega(pid)],
     ['✂ Modifica o togli legami…', () => dlgPersona(pid, 'fam')],
     ...(p.vuota ? [['↔ È una persona già presente…', () => dlgSostituisci(pid)]] : []),
@@ -34,7 +34,7 @@ function menuPersona(pid, x, y, elemento) {
   for (const v of voci) {
     const e = document.createElement(typeof v === 'string' ? 'h4' : 'button');
     if (typeof v === 'string') e.textContent = v;
-    else { e.type = 'button'; e.setAttribute('role', 'menuitem'); e.textContent = v[0]; e.onclick = () => { chiudiMenu(); v[1](); }; }
+    else { e.type = 'button'; e.setAttribute('role', 'menuitem'); e.textContent = v[0]; if (v[2]) e.className = v[2]; e.onclick = () => { chiudiMenu(); v[1](); }; }
     m.appendChild(e);
   }
   document.body.appendChild(m);

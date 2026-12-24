@@ -420,7 +420,7 @@ function viewAlbero(modo) {
         <button class="btn" data-act="svg">Salva immagine</button>
       </div></div>
     <div class="stage" style="margin-top:8px">${modo !== 'tutto' && VISIBILI.size <= 2 && Object.keys(DB.people).length > VISIBILI.size ? `<div class="soli"><b>Questo ramo ha ${VISIBILI.size === 1 ? 'una sola persona' : 'solo 2 persone'}.</b> Le caselle tratteggiate sono <b>vuote</b>: servono a inserire i parenti. <button class="btn" data-act="desel">Vedi l'albero completo</button></div>` : ''}<svg id="alb" class="alb" preserveAspectRatio="xMidYMid meet">${corpo}</svg>
-      <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Vedi tutto</button></div></div>
+      <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Vedi tutto</button>${tastoPieno()}</div></div>
   </div>`;
 }
 

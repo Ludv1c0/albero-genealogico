@@ -335,6 +335,16 @@
         t('fissati: toglie i vecchi database del bot e si ferma al file di un altro', await giro(base, true) === '4,3');
         t('fissati: documenti che non sono database restano', await giro([msg(5, 123, 'a.gramps'), msg(6, 123, 'note.pdf')], true) === '');
         t('fissati: senza diritti di amministratore non tocca nulla', await giro(base, false) === '');
+        // dopo una rimozione Telegram risponde per un momento «nessun fissato»
+        const pila = [msg(3, 123, 'a_backup.gramps'), msg(4, 123, 'b_backup.gramps')], via = []; let vuoto = 0;
+        window.fetch = async (u, o) => {
+          if (/getChatMember/.test(u)) return rispondi({ status: 'administrator', can_pin_messages: true });
+          if (/getChat\?/.test(u)) { if (vuoto) { vuoto--; return rispondi({ type: 'supergroup' }); } return rispondi({ type: 'supergroup', pinned_message: pila.filter(m => !via.includes(m.message_id)).sort((a, b) => b.date - a.date)[0] }); }
+          if (/unpinChatMessage/.test(u)) { via.push(+o.body.get('message_id')); vuoto = 1; return rispondi(true); }
+          return prima(u, o);
+        };
+        await TG.togliVecchiFissati({ token: '123:abc', chat: '5' }, 999, []);
+        t('fissati: aspetta e toglie anche quelli sotto', via.join() === '4,3', via.join());
         window.fetch = prima;
       }
       // ---- bot non amministratore: invia, non fissa, dice fin dove vede
@@ -532,6 +542,71 @@
       imposta('su', 3); imposta('giu', 3); imposta('coniugi', true);
       ARCHIVIO.imposta(false);
       await G.apri(await salvato.blob.arrayBuffer(), primoNome); aggiorna(); setView('nuclei');
+    }
+    {
+      // ---- schermo intero e date complete nelle stampe
+      setView('nuclei'); document.querySelector('[data-pieno]').click();
+      const r = document.querySelector('#main .stage').getBoundingClientRect();
+      t('schermo intero: l\'albero occupa tutta la finestra', r.width >= innerWidth - 2 && r.height >= innerHeight - 2 && /Esci da schermo intero/.test(document.querySelector('[data-pieno]').textContent), r.width + 'x' + r.height);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      t('schermo intero: Esc esce senza deselezionare', !document.getElementById('main').classList.contains('pieno') && !!document.querySelector('#alb .card-p.sel'));
+      const chi = Object.values(DB.people).find(p => p.b && p.b.y && p.b.m && p.b.d && p.fc.length);
+      for (const tipo of ['albero', 'ventaglio', 'casa']) {
+        STAMPE.imposta({ tipo, id: chi.id });
+        t('stampe (' + tipo + '): la data ha il giorno', new RegExp(chi.b.d + '/' + chi.b.m + '/' + chi.b.y).test(STAMPE.disegna().svg.replace(/>0/g, '>').replace(/\/0/g, '/')));
+      }
+      STAMPE.imposta({ tipo: 'calendario', id: chi.id });
+    }
+    {
+      // ---- tasto «Salva» accanto a Telegram e invio ogni N modifiche
+      const vero = window.fetch; let invii = 0;
+      const ok = x => new Response(JSON.stringify({ ok: true, result: x }), { headers: { 'content-type': 'application/json' } });
+      window.fetch = async (u, o) => {
+        if (/sendDocument/.test(u)) { invii++; return ok({ message_id: invii, document: { file_unique_id: 's' + invii, file_id: 'f', file_name: 'a.gramps' } }); }
+        if (/getUpdates/.test(u)) return ok([]);
+        if (/getChatMember/.test(u)) return ok({ status: 'member' });
+        if (/getChat\?/.test(u)) return ok({ type: 'supergroup' });
+        return ok(true);
+      };
+      const attesa = () => new Promise(r => setTimeout(r, 9500));
+      localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true, ogni: 3 }));
+      TG.azzera(); G.S.modifiche = 0; TG.pulsante();
+      const tasto = document.getElementById('tgsalvaora');
+      t('Salva: il tasto sta accanto a Telegram quando il bot è collegato', !tasto.hidden && tasto.previousElementSibling.id === 'tg');
+      api('nuova_persona', { dati: nuova('Uno', 'F') }); api('nuova_persona', { dati: nuova('Due', 'F') }); await attesa();
+      t('ogni 3 modifiche: con 2 non invia e il tasto le conta', invii === 0 && /\(2\)/.test(tasto.textContent), invii + ' ' + tasto.textContent);
+      api('nuova_persona', { dati: nuova('Tre', 'F') }); await attesa();
+      t('ogni 3 modifiche: alla terza invia', invii === 1 && !/\(/.test(tasto.textContent), invii + ' ' + tasto.textContent);
+      api('nuova_persona', { dati: nuova('Quattro', 'F') }); tasto.click(); await new Promise(r => setTimeout(r, 1500));
+      t('Salva: invia subito', invii === 2, invii);
+      localStorage.removeItem('albero-telegram'); TG.azzera(); TG.pulsante(); window.fetch = vero;
+      t('Salva: senza bot collegato il tasto non c\'è', tasto.hidden);
+    }
+    {
+      // ---- menu del tasto destro, più partner, più di due genitori, coppie dello stesso sesso
+      const tenuto = G.xml(), crea = (n, g) => api('crea_persona', { dati: nuova(n, g) });
+      const id = r => r.result && r.result.id || r.id;
+      setView('nuclei');
+      menuPersona(ME, 100, 100);
+      const primo = document.querySelector('#ctx button');
+      t('tasto destro: in testa e in evidenza «tutti i parenti»', /Tutti i parenti/.test(primo.textContent) && primo.classList.contains('principale'));
+      primo.click();
+      t('si apre la scheda dei parenti, con l\'altro genitore e il partner', !!document.getElementById('altrog') && !!document.querySelector('#dlg [data-k="partner"]')); chiudiDlg();
+      let figlio, mamma;
+      G.tx('x', () => { figlio = G.op.creaPersona({ n: 'Figlio', g: 'U' }); mamma = G.op.creaPersona({ n: 'MammaUno', g: 'F' }); }); aggiorna();
+      api('aggiungi_parente', { id: figlio, legame: 'madre', altro_id: mamma });
+      api('aggiungi_genitore', { id: figlio, nuova: nuova('MammaDue', 'F'), tipo_genitore: 'Adopted', con: mamma });
+      t('due madri: entrambe genitori', parentsOf(figlio).length === 2 && parentsOf(figlio).every(x => DB.people[x].g === 'F'), parentsOf(figlio).length);
+      api('aggiungi_genitore', { id: figlio, nuova: nuova('NuovoCompagno', 'M'), tipo_genitore: 'Stepchild', con: mamma });
+      api('aggiungi_genitore', { id: figlio, nuova: nuova('Affidatario', 'M'), tipo_genitore: 'Foster' });
+      t('più di due genitori, senza perdere i primi', parentsOf(figlio).length === 4 && parentsOf(figlio).includes(mamma), parentsOf(figlio).length);
+      select(figlio); dlgAggiungi(figlio);
+      t('la scheda elenca anche i genitori oltre il secondo', /Altri genitori/.test(document.getElementById('dlg').textContent)); chiudiDlg();
+      for (const n of ['PartnerA', 'PartnerB']) api('aggiungi_parente', { id: mamma, legame: 'partner', nuova: nuova(n, 'F') });
+      t('più partner, anche dello stesso sesso', spousesOf(mamma).filter(x => /^Partner/.test(DB.people[x].n)).length === 2, spousesOf(mamma).length);
+      const riletto = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
+      t('il file con quattro genitori si rilegge', riletto.doc.getElementsByTagName('childof').length >= 2);
+      await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
     }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);

@@ -85,7 +85,10 @@ const SPECIALI = [
 function dlgAggiungi(pid) {
   const p = P(pid), f = p.fc.length ? F(p.fc[0]) : null;
   const b = (k, area, testo, sotto) => `<button class="rel ${PARENTI[k][1]}" style="grid-area:${area}" data-k="${k}"><b>${testo || PARENTI[k][0]}</b>${sotto ? `<small>${esc(sotto)}</small>` : ''}</button>`;
-  const gen = (k, id, area) => id ? `<div class="rel gia ${PARENTI[k][1]}" style="grid-area:${area}">${esc(fullName(P(id)))}<small>${PARENTI[k][0]} già inserito/a</small></div>` : b(k, area, 'Aggiungi ' + PARENTI[k][0].toLowerCase());
+  // il colore e il nome seguono il sesso della persona, non il posto: due padri o due madri vanno bene
+  const comeE = id => P(id).g === 'M' ? 'Padre' : P(id).g === 'F' ? 'Madre' : 'Genitore';
+  const gen = (k, id, area) => id ? `<div class="rel gia ${P(id).g === 'U' ? '' : P(id).g}" style="grid-area:${area}">${esc(fullName(P(id)))}<small>${comeE(id)} · già tra i genitori</small></div>` : b(k, area, 'Aggiungi ' + PARENTI[k][0].toLowerCase());
+  const altri = parentsOf(pid).filter(i => !f || (i !== f.f && i !== f.m));
   const sp = spousesOf(pid);
   dlg('Tutti i parenti di ' + fullName(p), `
     <p class="note">I riquadri <b>tratteggiati e sbiaditi</b> sono già inseriti; gli altri si possono <b>aggiungere</b>.</p>
@@ -96,6 +99,9 @@ function dlgAggiungi(pid) {
       ${b('partner', 'pt', sp.length ? 'Aggiungi altro partner' : 'Aggiungi partner', 'moglie, marito, compagno/a, ex…')}
       ${b('figlio', 'fi', 'Aggiungi figlio')}${b('figlia', 'fa', 'Aggiungi figlia')}
     </div>
+    ${altri.length ? `<p class="note">Altri genitori: ${altri.map(i => `<b data-nt>${esc(fullName(P(i)))}</b>`).join(', ')}</p>` : ''}
+    <p><button class="btn primary" id="altrog">+ Un altro genitore (adottivo, nuovo compagno/a di mamma o papà…)</button></p>
+    <p class="note">Il sesso è solo un suggerimento di colore: due padri, due madri e partner dello stesso sesso si inseriscono allo stesso modo.</p>
     <h3>Situazioni particolari</h3><div class="relgrid">${SPECIALI.map((x, i) => `<button class="rel ${x[2] === 'U' ? '' : x[2]}" data-x="" data-sp="${i}">${x[0]}</button>`).join('')}</div>
     <h3>Parenti più lontani (le persone intermedie vengono create vuote)</h3><div class="relgrid">${['fratellastro', 'nonno', 'nonna', 'zio', 'zia', 'cugino', 'cugina', 'nipotef', 'nipotez', 'antenato', 'discendente'].map(k => `<button class="rel ${PARENTI[k][1]}" data-k="${k}">${PARENTI[k][0]}</button>`).join('')}</div>
     <div class="azioni"><button class="btn" id="coll">Collega una persona già presente…</button></div>`,
@@ -103,6 +109,7 @@ function dlgAggiungi(pid) {
     d.querySelectorAll('[data-k]').forEach(x => x.onclick = () => dlgParente(pid, x.dataset.k));
     d.querySelectorAll('[data-sp]').forEach(x => x.onclick = () => { const s = SPECIALI[+x.dataset.sp]; dlgParente(pid, s[1], { titolo: s[0], sesso: s[2], valori: s[3] }); });
     $('#coll').onclick = () => dlgCollega(pid);
+    $('#altrog').onclick = () => dlgAltroGenitore(pid);
   });
 }
 
@@ -169,6 +176,27 @@ function tramiteApi(comando, args, poi) {
 function sceltaModo(d) {
   const agg = () => { $('#bn').hidden = rad('modo') !== 'n'; $('#be').hidden = rad('modo') !== 'e'; };
   d.querySelectorAll('input[name=modo]').forEach(r => r.onchange = agg); agg();
+}
+
+function dlgAltroGenitore(pid) {
+  const p = P(pid), ci = parentsOf(pid);
+  dlg(`Un altro genitore · ${fullName(p)}`, `
+    ${radio('modo', 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente (collega)']])}
+    <div class="g2">${scelta('xtg', 'Che tipo di genitore', 'Stepchild', TIPI_GEN)}
+    ${scelta('xcon', 'In coppia con', ci[0] || '', [...ci.map(i => [i, fullName(P(i))]), ['', 'nessuno dei genitori presenti']])}</div>
+    <div id="bn">${formNuova('U', '')}</div><div id="be">${selettore('sel', 'Chi è')}</div>
+    <div class="azioni"><button class="btn" id="ind">‹ Altro legame</button><button class="btn primary" id="ok">Salva</button></div>`,
+  d => {
+    sceltaModo(d); montaForm(d); montaSelettore('sel');
+    $('#ind').onclick = () => dlgAggiungi(pid);
+    $('#ok').onclick = () => {
+      const nuovo = rad('modo') === 'n';
+      if (!nuovo && !val('selv')) { $('#derr').textContent = 'Scegli una persona dall\'elenco che compare mentre scrivi.'; $('#derr').hidden = false; return; }
+      const args = { id: pid, tipo_genitore: val('xtg'), con: val('xcon') };
+      if (nuovo) args.nuova = datiNuova(); else args.altro_id = val('selv');
+      tramiteApi('aggiungi_genitore', args, r => { FOCUS = r.id; render(); });
+    };
+  });
 }
 
 /** opz: { titolo, sesso, valori, esistente, altro } */

@@ -34,6 +34,13 @@ Gramps code, and does not replace Gramps. The name “Gramps” appears here onl
 program works with, and belongs to its project. Please do not ask the Gramps community for help with
 this program.
 
+## Families as they are
+
+**Right-click** a person (long press on a phone): the first, highlighted entry opens **all relatives and
+branches**. You can add more than one partner, and **more than two parents** (adoptive, a parent’s new
+partner, foster). Sex only suggests a colour: two fathers, two mothers and same-sex partners are
+entered in the same way. The **full screen** button next to + and − gives the tree the whole window.
+
 ## Show only part of a large tree
 
 The **Custom view** tab (or **“Only this branch”** in a person’s panel) starts from the selected person
@@ -237,6 +244,9 @@ the downloaded file (then **any site** you visit can query it while it runs).
 4. In the program press **Telegram**, paste the token and “Find the chat id”.
 
 The database is then sent after every change and pinned.
+
+**When backups are sent.** Automatically every *N* changes (you choose *N*; 1 by default), and at any
+moment with the **Save** button next to **Telegram**, which also shows how many changes are waiting.
 
 **Permissions in one click.** In the Telegram settings, **“Check and grant permissions”** makes the
 browser ask for access, then lists what works and how to fix the rest (bridge, group privacy,

@@ -52,7 +52,9 @@ const r1 = n => Math.round(n * 10) / 10;
 const caso = seme => () => (seme = (seme * 16807) % 2147483647) / 2147483647;   // sempre lo stesso disegno
 const soggetto = () => DB.people[OP.id] ? OP.id : DB.people[FOCUS] ? FOCUS : ME || Object.keys(DB.people)[0];
 const nome = id => fullName(P(id));
-const anni = id => { const p = DB.people[id], a = p.b && p.b.y, m = p.d && p.d.y; return a && m ? a + ' – ' + m : a ? tr('n. ' + a) : m ? '† ' + m : ''; };
+/** data compatta con il giorno, quando il file lo conosce: 3/10/1938, altrimenti il solo anno */
+const giorno = e => !e || !e.y ? '' : e.m && e.d ? new Date(2000, e.m - 1, e.d).toLocaleDateString(typeof I18N === 'undefined' ? 'it' : I18N.codice, { day: 'numeric', month: 'numeric' }) + '/' + e.y : String(e.y);
+const anni = id => { const p = DB.people[id], a = giorno(p.b), m = giorno(p.d); return a && m ? a + ' – ' + m : a ? tr('n. ' + a) : m ? '† ' + m : ''; };
 const quando = e => { if (!e) return ''; const d = tr(fmtDate(e)), l = placeName(e.p); return [d, l].filter(Boolean).join(', '); };
 
 /** scritta che si restringe per stare in `larg` */
@@ -399,7 +401,7 @@ function calendario(t, id) {
   const va = x => OP.chi === 'tutti' || (OP.chi === 'vivi') === !!P(x).live;
   // dei defunti si può mostrare la nascita, la morte o entrambe; i vivi hanno il compleanno
   const morte = OP.chi !== 'vivi' && OP.date !== 'nascita', soloMorte = OP.date === 'morte';
-  const metti = (e, segno, chi, peso) => { if (e && e.m >= 1 && e.m <= 12 && e.d) mesi[e.m - 1].push({ d: e.d, testo: segno + ' ' + chi + (e.y ? ' (' + e.y + ')' : ''), peso }); };
+  const metti = (e, segno, chi, peso) => { if (e && e.m >= 1 && e.m <= 12 && e.d) mesi[e.m - 1].push({ d: e.d, testo: segno + ' ' + chi + (e.y ? ' (' + giorno(e) + ')' : ''), peso }); };
   ordine.forEach((x, i) => {
     const p = DB.people[x];
     p.fs.map(F).forEach(f => { if (OP.nozze && (f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
@@ -476,7 +478,7 @@ function oca(t, id) {
     const [x, y] = posto(i), c = x + lw / 2, col = t.tinte[i % t.tinte.length];
     s += `<rect x="${r1(x + 6)}" y="${r1(y + 6)}" width="${lw - 12}" height="${r1(lh - 12)}" rx="${t.stile === 'futuro' ? 3 : 16}" fill="${t.carta}" stroke="${col}" stroke-width="3"/>` + testo(x + 20, y + 24, String(i), 14, col, { peso: 700 });
     if (e.inizio) { s += testo(c, y + lh / 2 + 4, e.inizio, 24, t.oro, { font: 'titolo', larg: lw - 30 }) + (i ? testo(c, y + lh / 2 + 30, primoNome(id), 17, t.inchiostro, { larg: lw - 24, mio: true }) : ''); return; }
-    s += testo(c, y + lh * .34, e.a, 16, t.inchiostro, { larg: lw - 40, peso: 700 }) + testo(c, y + lh * .5, e.chi + " · " + e.y, 14, t.inchiostro, { larg: lw - 24, mio: true }) + testo(c, y + lh * .65, e.b.split(' · ').pop(), 12, t.tenue, { larg: lw - 24, mio: true })
+    s += testo(c, y + lh * .34, e.a, 16, t.inchiostro, { larg: lw - 40, peso: 700 }) + testo(c, y + lh * .5, e.chi + " · " + giorno(e), 14, t.inchiostro, { larg: lw - 24, mio: true }) + testo(c, y + lh * .65, e.b.split(' · ').pop(), 12, t.tenue, { larg: lw - 24, mio: true })
       + (EFFETTI[e.tipo] ? testo(c, y + lh - 17, EFFETTI[e.tipo], 13, col, { stile: 'italic', larg: lw - 24 }) : '');
   });
   return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Gioco dell\'oca di famiglia', 50) + dedica(W / 2, 954, W, t, 'Un dado, un segnalino a testa: vince chi arriva per primo.') };
