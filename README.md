@@ -47,7 +47,9 @@ A film of the family, **one event at a time**: births, couples, step or adoptive
 deaths, each with its own moment on screen. Events of the same year are shown in a plausible order.
 
 - The camera flies to where the event happens and keeps it clear of the captions. Choose the movement:
-  smooth, wide panorama, close-ups, fixed-zoom tracking or cinema cuts; or keep the whole family in view.
+  push-in, pull-back, side tracking, tilted turn, drone flight, close-ups, wide panorama, cinema cuts, or
+  **director** mode, which changes at every event. A **zoom** slider adjusts the distance; you can also
+  keep the whole family in view.
 - Start from the beginning or from **one person**; go forward, backwards, back then forward, or forward
   then back. **Play**, **Reverse**, pause, drag the slider or type a year.
 - **Full screen** (Esc to leave), starry or parchment style, four speeds.

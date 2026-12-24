@@ -353,6 +353,7 @@ body.lato-chiuso .piegalato span{writing-mode:vertical-rl;font-weight:700;color:
 .card.tempo.intero{position:fixed;inset:0;z-index:95;border-radius:0;margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
 .card.tempo.intero .panelhead{display:none}.card.tempo.intero .tcomandi{padding:8px 14px;margin:0}
 .card.tempo.intero #tcanvas{flex:1;min-height:0;max-height:none;margin:0;border-radius:0}.tcomandi{flex-wrap:wrap}
+#tzoom{width:120px;vertical-align:middle}
 .avvisino{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:200;background:#1e7d4f;color:#fff;font-weight:700;padding:12px 22px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .brand small{font-size:10.5px;line-height:1.25;color:var(--mute);max-width:250px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:900px){.brand small{display:none}}

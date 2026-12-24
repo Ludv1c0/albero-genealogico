@@ -9,20 +9,25 @@ const TEMPO = (function () {
     notte: { nome: 'Notte stellata', cielo: ['#0b1024', '#1b1440'], testo: '#f5f1e6', tenue: '#8f8fb3', oro: '#f2c14e', carta: '#1c2147', M: '#63a4ff', F: '#ff7eb6', U: '#f2c14e', rotto: '#ff6b5e', stelle: true },
     pergamena: { nome: 'Pergamena', cielo: ['#f7edd5', '#e6d3a8'], testo: '#3b2a17', tenue: '#8a7350', oro: '#9a6b12', carta: '#fffaec', M: '#2f5f9e', F: '#a8406b', U: '#9a6b12', rotto: '#a3271a', stelle: false }
   };
-  const SCELTE = { stile: 'notte', chi: 'tutto', segui: 'vivi', camera: 'fluida', velocita: 1, partenza: '', verso: 'avanti' };
+  const SCELTE = { stile: 'notte', chi: 'tutto', segui: 'vivi', camera: 'regia', velocita: 1, zoom: 1, partenza: '', verso: 'avanti' };
   const FINE_UNIONE = ['Divorce', 'Annulment', 'Relationship End'];
   let M = null, T = null, gira = false, ultimo = 0, cv = null, reg = null, scena = null;   // scena: le persone dell'avvenimento in primo piano
   let piano = [], tratto = 0, inverso = false, finito = false;
   // un avvenimento per volta: ognuno ha il suo momento sullo schermo (secondi), gli anni vuoti scorrono in fretta
-  const MOMENTO = 1.5, PER_ANNO = 0.12, PAUSA_MAX = 0.8, SICURA = { x0: 60, x1: L - 60, y0: 140, y1: 735 };   // riquadro libero da scritte
+  const MOMENTO = 2.4, PER_ANNO = 0.12, PAUSA_MAX = 0.8, SICURA = { x0: 60, x1: L - 60, y0: 140, y1: 735 };   // riquadro libero da scritte
   // movimenti di camera: ingrandimento massimo e secondi per spostarsi da un avvenimento al successivo
   const CAMERE = {
-    fluida: { nome: 'fluida', max: 1.6, volo: 0.8 },
-    ampia: { nome: 'panoramica ampia', max: 0.9, volo: 1 },
-    primi: { nome: 'primi piani', max: 2.6, volo: 0.6 },
-    carrello: { nome: 'carrellata a zoom fisso', max: 1.1, volo: 0.9 },
-    stacchi: { nome: 'stacchi da cinema', max: 1.6, volo: 0 }
+    regia: { nome: 'regia: cambia a ogni avvenimento', max: 2.8, volo: 0.8 },
+    avvicina: { nome: 'avvicinamento', max: 2.8, volo: 0.8 },
+    allontana: { nome: 'allontanamento', max: 2.8, volo: 0.8 },
+    carrello: { nome: 'carrellata laterale', max: 2.4, volo: 0.8 },
+    giro: { nome: 'giro inclinato', max: 2.6, volo: 0.8 },
+    drone: { nome: 'volo di drone', max: 2.2, volo: 1.1 },
+    primi: { nome: 'primi piani', max: 3.6, volo: 0.6 },
+    ampia: { nome: 'panoramica ampia', max: 1, volo: 1 },
+    stacchi: { nome: 'stacchi da cinema', max: 2.8, volo: 0 }
   };
+  const A_TURNO = ['avvicina', 'carrello', 'allontana', 'giro', 'stacchi'];
   const tr = s => (typeof I18N !== 'undefined' ? I18N.t(s) : s);
   const frazione = (y, m, d) => y + (((m || 1) - 1) + ((d || 1) - 1) / 31) / 12;
   const quando = e => e && e.y ? frazione(e.y, e.m, e.d) : null;
@@ -164,24 +169,50 @@ const TEMPO = (function () {
   }
   const diAllora = i => M.eventi.filter(e => e.t === M.istanti[i]);
   const persone = i => [...new Set(diAllora(i).flatMap(e => e.chi))];
-  function vista(i) {
-    const C = CAMERE[SCELTE.camera], r = persone(i).reduce((q, id) => unisci(q, casella(M.nodi.get(id), 70)), null);
-    return { cx: (r[0] + r[1]) / 2, cy: (r[2] + r[3]) / 2, s: Math.min(C.max, scala(r)), r };
+  /** l'inquadratura dell'avvenimento `i` quando ne è passata la frazione `h`: non taglia mai chi ne è protagonista */
+  function vista(i, h) {
+    const nome = SCELTE.camera === 'regia' ? A_TURNO[i % A_TURNO.length] : SCELTE.camera;
+    const r = persone(i).reduce((q, id) => unisci(q, casella(M.nodi.get(id), 30)), null);
+    const hi = Math.min(CAMERE[SCELTE.camera].max, scala(r)), morbido = dolce(h);
+    const v = { cx: (r[0] + r[1]) / 2, cy: (r[2] + r[3]) / 2, s: hi, rot: 0, r };
+    const da = (a, b, k) => hi * (a + (b - a) * k);
+    if (nome === 'avvicina') v.s = da(0.5, 1, morbido);
+    else if (nome === 'allontana') v.s = da(1, 0.5, morbido);
+    else if (nome === 'drone') v.s = da(0.65, 0.85, morbido);
+    else if (nome === 'primi') v.s = da(0.88, 1, morbido);
+    else if (nome === 'ampia') v.s = da(0.7, 1, morbido);
+    else if (nome === 'stacchi') v.s = da(0.5, 1, h < 0.35 ? 0 : 1);
+    else if (nome === 'giro') { v.s = da(0.62, 0.86, morbido); v.rot = -0.09 + 0.18 * morbido; }
+    else if (nome === 'carrello') {
+      v.s = da(0.8, 0.8, 0);
+      const gioco = Math.max(0, ((SICURA.x1 - SICURA.x0) / v.s - (r[1] - r[0])) / 2), corsa = Math.min(gioco, 260 / v.s);
+      v.cx += (i % 2 ? -1 : 1) * corsa * (2 * morbido - 1);
+    }
+    return v;
   }
   function inquadra(t) {
-    const intera = tutta(), tutto = { cx: (intera[0] + intera[1]) / 2, cy: (intera[2] + intera[3]) / 2, s: Math.min(1.7, scala(intera)), r: intera };
+    const intera = tutta(), tutto = { cx: (intera[0] + intera[1]) / 2, cy: (intera[2] + intera[3]) / 2, s: Math.min(1.7, scala(intera)), rot: 0, r: intera };
     const tra = (a, b, k) => a + (b - a) * k;
+    const misto = (a, b, k) => ({ cx: tra(a.cx, b.cx, k), cy: tra(a.cy, b.cy, k), s: tra(a.s, b.s, k), rot: tra(a.rot, b.rot, k) });
     let v = tutto;
     const f = SCELTE.segui === 'vivi' && primoPiano(t);
     if (f) {
-      const b = vista(f.i), a = f.i ? vista(f.i - 1) : tutto;
-      // se il salto è lungo la camera si alza un poco a metà del volo, come un drone
-      const alto = Math.min(a.s, b.s, scala(unisci(a.r, b.r))), arco = 4 * f.k * (1 - f.k);
-      v = { cx: tra(a.cx, b.cx, f.k), cy: tra(a.cy, b.cy, f.k), s: tra(tra(a.s, b.s, f.k), Math.max(alto, tutto.s), arco * 0.75) };
-      const fine = dolce((orologio(t) - (orologio(M.a) - 2.5)) / 2);
-      v = { cx: tra(v.cx, tutto.cx, fine), cy: tra(v.cy, tutto.cy, fine), s: tra(v.s, tutto.s, fine) };
+      const C = CAMERE[SCELTE.camera], u = orologio(t), arrivo = orologio(M.istanti[f.i]);
+      if (f.k < 1) {                                                  // in volo dal precedente
+        const a = f.i ? vista(f.i - 1, 1) : tutto, b = vista(f.i, 0);
+        v = misto(a, b, f.k);
+        // se il salto è lungo la camera si alza a metà del volo; il drone sale fino a vedere tutti
+        const alto = SCELTE.camera === 'drone' ? tutto.s : Math.min(a.s, b.s, Math.max(tutto.s, scala(unisci(a.r, b.r))));
+        v.s = tra(v.s, alto, 4 * f.k * (1 - f.k) * (SCELTE.camera === 'drone' ? 1 : 0.75));
+      } else {
+        const poi = f.i + 1 < M.istanti.length ? orologio(M.istanti[f.i + 1]) - C.volo : arrivo + MOMENTO;
+        v = vista(f.i, tra01((u - arrivo) / Math.max(0.3, poi - arrivo)));
+      }
+      const fine = dolce((u - (orologio(M.a) - 2.5)) / 2);
+      v = misto(v, tutto, fine);
     }
-    return { s: v.s, dx: (SICURA.x0 + SICURA.x1) / 2 - v.cx * v.s, dy: (SICURA.y0 + SICURA.y1) / 2 - v.cy * v.s };
+    const s2 = v.s * SCELTE.zoom;
+    return { s: s2, rot: v.rot, dx: (SICURA.x0 + SICURA.x1) / 2 - v.cx * s2, dy: (SICURA.y0 + SICURA.y1) / 2 - v.cy * s2 };
   }
 
   // ---------------------------------------------------------------- disegno
@@ -298,7 +329,8 @@ const TEMPO = (function () {
       const f = primoPiano(T), fresco = f && orologio(T) - orologio(M.istanti[f.i]) < MOMENTO + PAUSA_MAX;
       scena = fresco ? new Set(persone(f.i)) : null;
       const v = inquadra(T);
-      g.save(); g.translate(v.dx, v.dy); g.scale(v.s, v.s);
+      const mx = (SICURA.x0 + SICURA.x1) / 2, my = (SICURA.y0 + SICURA.y1) / 2;
+      g.save(); g.translate(mx, my); g.rotate(v.rot); g.translate(v.dx - mx, v.dy - my); g.scale(v.s, v.s);
       for (const x of M.legami) legame(g, x, T, S);
       for (const n of M.nodi.values()) persona(g, n, T, S);
       g.restore();
@@ -427,6 +459,7 @@ const TEMPO = (function () {
           ${sc('tverso', 'Verso', SCELTE.verso, [['avanti', 'avanti nel tempo'], ['indietro', 'indietro nel tempo'], ['ia', 'prima indietro, poi avanti'], ['ai', 'prima avanti, poi indietro']])}
           ${sc('tsegui', 'Inquadratura', SCELTE.segui, [['vivi', 'da vicino, segue gli avvenimenti'], ['tutti', 'tutta la famiglia']])}
           ${sc('tcam', 'Movimento di camera', SCELTE.camera, Object.entries(CAMERE).map(([k, c]) => [k, c.nome]))}
+          <label>Zoom <input type="range" id="tzoom" min="0.5" max="2" step="0.05" value="${SCELTE.zoom}"></label>
           ${sc('tvel', 'Velocità', SCELTE.velocita, [[0.6, 'lenta'], [1, 'normale'], [2, 'veloce'], [4, 'velocissima']])}
           ${sc('tstile', 'Stile', SCELTE.stile, Object.entries(STILI).map(([k, s]) => [k, s.nome]))}
           <button class="btn" id="tvideo">🎬 Esporta video</button>
@@ -465,6 +498,7 @@ const TEMPO = (function () {
         if (k === 'chi' || k === 'partenza' || k === 'verso') { pausa(); prepara(); }
         disegna(); aggiornaComandi();
       };
+    document.getElementById('tzoom').oninput = e => { SCELTE.zoom = +e.target.value; disegna(); };
     document.getElementById('tvideo').onclick = () => {
       if (reg) { ferma(); pausa(); document.getElementById('tvideo').textContent = '🎬 Esporta video'; return; }
       setBanner('Registro il video: circa ' + Math.ceil(durata() + 2) + ' secondi. Lascia questa pagina in primo piano.');

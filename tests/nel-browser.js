@@ -822,7 +822,15 @@
         const fuori = ev.filter(e => e.chi.some(id => { const r = TEMPO.riquadroDi(id, e.t + 1e-6); return r.x0 < S.x0 - 30 || r.x1 > S.x1 + 30 || r.y0 < S.y0 - 30 || r.y1 > S.y1 + 30; }));
         t('camera «' + cam + '»: gli avvenimenti restano nel riquadro libero', fuori.length <= ev.length * 0.03, fuori.length + '/' + ev.length);
       }
-      TEMPO.scegli({ camera: 'fluida' });
+      // la camera deve muoversi davvero: con ogni movimento lo zoom cambia sullo stesso avvenimento
+      for (const cam of TEMPO.camere) {
+        TEMPO.scegli({ camera: cam });
+        const x = d.istanti[Math.floor(d.istanti.length / 2)], chi = TEMPO.primoPiano(x + 1e-6)[0], u = TEMPO.orologio(x);
+        const giri = cam === 'regia' ? 0.25 : 0, ist = [0.02, 0.35, 0.7, 1.4 + giri].map(dopo => { let a = x, b = x + 40; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; TEMPO.orologio(m) < u + dopo ? a = m : b = m; } return TEMPO.riquadroDi(chi, a); });
+        const s = ist.map(r => r.s), xs = ist.map(r => (r.x0 + r.x1) / 2);
+        t('camera «' + cam + '»: si muove davvero', Math.max(...s) / Math.min(...s) > 1.05 || Math.max(...xs) - Math.min(...xs) > 40, s.map(v => v.toFixed(2)) + ' ' + xs.map(Math.round));
+      }
+      TEMPO.scegli({ camera: 'primi' });
       {
         const ist = d.istanti, distanze = ist.slice(1).map((x, i) => TEMPO.orologio(x) - TEMPO.orologio(ist[i]));
         t('un avvenimento per volta: ciascuno ha almeno un momento tutto suo', Math.min(...distanze) >= 1.49, Math.min(...distanze));

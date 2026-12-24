@@ -9,7 +9,7 @@
     ['#tanno', 'Vai a un anno preciso'],
     ['#tinv', 'Scorre il tempo all’indietro'],
     ['#tpart', 'La persona da cui far cominciare il racconto'], ['#tverso', 'Avanti, indietro o entrambi, uno dopo l’altro'],
-    ['#tcam', 'Come si muove la camera tra un avvenimento e l’altro'], ['#tintero', 'Il filmato occupa tutto lo schermo (Esc per uscire)'],
+    ['#tzoom', 'Avvicina o allontana a piacere'], ['#tcam', 'Come si muove la camera tra un avvenimento e l’altro'], ['#tintero', 'Il filmato occupa tutto lo schermo (Esc per uscire)'],
     ['#tvideo', 'Registra tutto il filmato e lo scarica sul tuo computer'],
     ['#tchi, #tsegui, #tvel, #tstile', 'Personalizza il filmato'],
     ['[data-v="tutto"]', 'Tutte le persone del database, anche i rami scollegati'],
