@@ -69,6 +69,20 @@ function proponiAuto() {
   });
 }
 
+// ---------------------------------------------------------------- tema chiaro/scuro
+const TEMI = { auto: '◐ Tema: automatico', light: '☀ Tema: chiaro', dark: '☾ Tema: scuro' };
+let TEMA = 'auto';
+function applicaTema(t) {
+  TEMA = TEMI[t] ? t : 'auto';
+  if (TEMA === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = TEMA;
+  for (const id of ['#tema', '#tema0']) { const b = $(id); if (b) b.textContent = TEMI[TEMA]; }
+}
+function cambiaTema() {
+  const giro = Object.keys(TEMI);
+  applicaTema(giro[(giro.indexOf(TEMA) + 1) % giro.length]);
+  try { localStorage.setItem('albero-tema', TEMA); } catch (e) { /* solo la preferenza: si può perdere */ }
+}
+
 // ---------------------------------------------------------------- bozza di recupero
 function db() {
   return new Promise((ok, no) => {
@@ -166,6 +180,10 @@ function avvio() {
   const scegli = $('#file');
   scegli.addEventListener('change', () => { apriFile(scegli.files[0]); scegli.value = ''; });
   $('#nuovo').onclick = () => { G.nuovo(); mostraApp(); proponiAuto(); };
+  let salvato = 'auto';
+  try { salvato = localStorage.getItem('albero-tema') || 'auto'; } catch (e) { /* memoria non disponibile */ }
+  applicaTema(salvato);
+  $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
   const dz = $('#dz');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));

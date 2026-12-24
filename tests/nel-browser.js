@@ -134,6 +134,11 @@
     t('il file scelto viene aggiornato a ogni modifica', scritture === 2 && scritto.includes('Automatica') && !nonSalvato(), scritture);
     window.showSaveFilePicker = vero;
 
+    // ---- tema
+    const sfondo = () => getComputedStyle(document.body).backgroundColor, tema = document.getElementById('tema');
+    tema.click(); const chiaro = sfondo(); tema.click(); const scuro = sfondo(); tema.click();
+    t('tema chiaro e scuro a scelta, poi di nuovo automatico', chiaro !== scuro && !document.documentElement.dataset.theme && /automatico/.test(tema.textContent), chiaro + ' / ' + scuro);
+
     // ---- pacchetto .gpkg: i media restano
     await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');
     api('nuova_persona', { dati: nuova('NelPacchetto', 'M') });
