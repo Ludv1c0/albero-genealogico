@@ -96,3 +96,149 @@ th.ord{cursor:pointer}tr.riga{cursor:pointer}tr.riga:hover{background:var(--bg)}
 #riprendi p{margin:0 0 6px}#riprendi .errore{font-size:12px}
 .linkino{border:0;background:none;padding:0;font-size:12px;text-decoration:underline;color:var(--mute)}
 .avvisoauto{padding:5px 20px;font-size:12.5px;color:var(--mute);background:var(--panel)}
+
+/* ---------------------------------------------------------------- impaginazione
+   Su schermo normale tutto sta nella finestra: intestazione compatta, l'albero riempie lo spazio
+   rimasto, pagina e scheda persona scorrono ciascuna per conto suo. Niente zoom del browser. */
+a{color:var(--m)}
+.layout.senza{grid-template-columns:minmax(0,1fr)}
+.layout.senza #side{display:none}
+.desel{margin-left:auto}
+.top{gap:8px 12px;padding:8px 14px}
+.top .btn{padding:5px 11px;font-size:14px}
+.brand b{font-size:18px}.brand span{font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search{flex:1 1 170px}.search input{padding:6px 12px}
+#principale{max-width:200px}
+.tools{gap:6px}
+.stats{gap:10px;font-size:12px}.stats b{font-size:14px}
+@media (max-width:1400px){.stats{display:none}}
+.avvisoauto{padding:3px 14px;font-size:12px;border-bottom:1px solid var(--line)}
+nav.tabs{flex-wrap:wrap;overflow:visible;padding:2px 10px 0;gap:0}
+nav.tabs button{padding:6px 10px;font-size:14.5px}
+.banner{margin:8px 14px 0;padding:6px 12px}
+.layout{padding:10px 14px;gap:12px}
+h2{font-size:18px}
+.panelhead{padding:10px 14px 0}
+.hint{font-size:12px}
+.opz .btn{padding:4px 10px}
+.person{padding:14px}.person h2{font-size:21px}.person .row2{margin:8px 0}.person .btn{padding:5px 11px;font-size:14px}
+@media (max-height:760px){.panelhead .hint{display:none}}
+@media (min-width:981px) and (min-height:480px){
+  .app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(264px,24vw,340px);grid-template-rows:minmax(0,1fr)}
+  .layout.senza{grid-template-columns:minmax(0,1fr)}
+  .main,#side{min-height:0;overflow:auto}
+  .main.albero{display:flex;flex-direction:column}
+  .main.albero>.card{flex:1;min-height:360px;display:flex;flex-direction:column}
+  .main.albero>.card>.stage{flex:1;min-height:240px}
+  .main.albero>.card>.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+}
+@media (min-width:981px) and (min-height:480px) and (max-height:600px){
+  .avvisoauto{display:none}
+  .main.albero>.card{min-height:280px}.main.albero>.card>.stage{min-height:180px}
+}
+/* la bolla dell'assistente non deve coprire comandi */
+#side{padding-bottom:70px}
+.zoom{z-index:1}
+.layout.senza .zoom{right:70px}
+@media (max-width:980px){.zoom{right:70px}#side{padding-bottom:80px}}
+.foglio{display:none}
+/* ---------------------------------------------------------------- telefono (in piedi o coricato) */
+@media (max-width:700px), (pointer:coarse) and (max-height:500px){
+  .app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;padding:6px 10px}
+  .brand span,.stats,.stato:empty{display:none}
+  .brand b{font-size:14px;max-width:92px;white-space:normal;line-height:1.1}
+  .search{max-width:none}.search input{font-size:16px}
+  #principale{display:none}
+  .tools{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0}
+  .tools .btn,.stato{flex:none;white-space:nowrap}
+  .top .btn{padding:8px 12px}
+  nav.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 6px}
+  nav.tabs button{padding:9px 10px}
+  .avvisoauto{font-size:11px;padding:2px 10px}
+  .banner{margin:6px 8px 0;font-size:13px}
+  .layout,.layout.senza{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px;gap:0}
+  .main{flex:1;min-height:0;overflow:auto;padding-bottom:58px}
+  .main.albero{display:flex;flex-direction:column}
+  .layout.senza .main{padding-bottom:0}
+  .main.albero>.card{flex:1;min-height:260px;display:flex;flex-direction:column}
+  .main.albero>.card>.stage{flex:1;min-height:180px}
+  .main.albero>.card>.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+  .panelhead{padding:8px 10px 0;gap:6px}.panelhead h2{font-size:15px;margin:0}.panelhead .hint{display:none}
+  .opz{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0;width:100%}
+  .opz>*{flex:none;white-space:nowrap}
+  .zoom button{padding:10px 14px}.zoom,.layout.senza .zoom{right:64px;bottom:8px}
+  /* la scheda persona sale dal basso */
+  #side{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:0;max-height:52px;overflow:hidden}
+  #side.aperta{max-height:75dvh;overflow:auto}
+  .layout.senza #side{display:none}
+  .person{border-radius:16px 16px 0 0;padding:0 14px 16px}
+  .foglio{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;gap:10px;width:calc(100% + 28px);margin:0 -14px 8px;height:51px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel);text-align:left;font-weight:700}
+  .foglio span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.foglio b{flex:none;color:var(--gold)}
+  .person h2{display:none}
+  .bolla{width:46px;height:46px;right:10px;bottom:62px;font-size:20px}
+  .layout.senza~* .bolla{bottom:62px}
+  #aip{right:0;bottom:0;width:100vw;height:85dvh;border-radius:18px 18px 0 0}
+  #dlg{padding:0}#dlg .box{width:100%;min-height:100%;border-radius:0}
+  .db input,.db select,.db textarea,.filtri input,.filtri select,#aif textarea,.aib.form input{font-size:16px}
+  .scroll{max-height:none}
+  .stella .rel{min-height:44px}
+}
+/* apertura: i due modi ben distinti */
+.modo{margin:14px 18px;padding:16px;border:2px solid var(--gold);border-radius:16px;text-align:center}
+.modo h3,.drop-zone h3{margin:0 0 8px;font-size:16px}
+.modo p{margin:0 0 12px;font-size:14px}
+.start .drop-zone{margin:14px 18px}
+.avvisoauto.grave{background:#b3261e;color:#fff;font-size:14px;display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px}
+.avvisoauto.grave .btn{color:var(--ink)}
+/* telefono coricato: meno cornice, più albero */
+@media (pointer:coarse) and (max-height:500px){
+  .top{grid-template-columns:minmax(110px,180px) minmax(0,1fr);padding:3px 8px}
+  .brand{display:none}.tools{grid-column:auto}
+  .search input{padding:4px 10px}.top .btn{padding:4px 10px}
+  .avvisoauto:not(.grave){display:none}
+  nav.tabs button{padding:5px 9px}
+  .panelhead{padding:4px 8px 0}.panelhead>div:first-child{display:none}
+  .opz select,.opz .btn{padding:2px 8px}
+  #side{max-height:45px}.foglio{height:44px}.main{padding-bottom:48px}
+  .main.albero>.card{min-height:0}.main.albero>.card>.stage{min-height:150px}
+  .bolla{width:40px;height:40px;bottom:52px;right:8px;font-size:18px}
+}
+/* chi è selezionato */
+.alb .card-p.sel .bg{fill:color-mix(in srgb,var(--gold) 36%,var(--panel));stroke-width:4;filter:drop-shadow(0 0 7px var(--gold))}
+.alb .card-p.sel .an{fill:var(--ink)}
+.alb .etichetta rect{fill:var(--gold)}
+.alb .etichetta text{font-size:9.5px;font-weight:800;letter-spacing:.04em;text-anchor:middle;fill:var(--gold-ink)}
+.scelto{display:inline-block;margin-top:4px;padding:3px 11px;border-radius:999px;background:color-mix(in srgb,var(--gold) 28%,var(--panel));border:2px solid var(--gold);font-size:14px}
+.scelto.nessuno{background:none;border:1px dashed var(--line);color:var(--mute)}
+.hai{font:800 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.leg{display:inline-block;width:16px;height:10px;border-radius:3px;border:2px solid var(--mute);vertical-align:-1px}
+.leg.vuota{border-style:dashed}
+.soli{position:absolute;left:10px;right:10px;top:8px;z-index:1;padding:8px 12px;border:2px dashed var(--line);border-radius:12px;font-size:14px;background:var(--panel)}
+.soli .btn{padding:3px 10px;margin-left:6px}
+.foglio small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+/* menu col tasto destro */
+.alb,.stage{-webkit-touch-callout:none;user-select:none}
+.alb .card-p.bersaglio .bg{stroke:var(--gold)!important;stroke-width:3;stroke-dasharray:3 3}
+#ctx{position:fixed;z-index:120;min-width:260px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px}
+#ctx .ctx-nome{padding:7px 10px;font-weight:800;border-bottom:1px solid var(--line)}
+#ctx h4{margin:8px 10px 2px;font:700 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+#ctx button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px}
+#ctx button:hover,#ctx button:focus-visible{background:var(--bg)}
+@media (pointer:coarse){#ctx button{padding:11px 10px}}
+@media (max-width:700px), (pointer:coarse) and (max-height:500px){
+  .hai,.scelto{display:none}     /* su telefono lo dice la barra in basso */
+}
+.aib.form select{width:100%}
+.aiuto{border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:13.5px;background:var(--bg)}
+.aiuto ol{margin:6px 0 0;padding-left:18px}.aiuto a{font-weight:700}
+/* rami colorati negli alberi */
+.alb .linee.colorate path.col{stroke-width:1.8;opacity:.9}
+.alb .linee.colorate path.col.tenue{stroke-width:1.4;opacity:.38}
+.alb .linee path.forte{stroke-width:3.8;opacity:1;fill:none;stroke-linejoin:round}
+.alb .linee path.alone{stroke:var(--bg);stroke-width:8;opacity:1;fill:none}
+.alb .alone-ramo{fill:none;stroke-width:3.5}
+.alb .card-p.fuoriramo{opacity:.55}
+.alb .card-p.fuoriramo:hover{opacity:1}
+.chk2{display:flex;align-items:center;gap:5px}

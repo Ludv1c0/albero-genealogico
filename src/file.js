@@ -7,7 +7,7 @@
    - Bozza nel browser (IndexedDB) a ogni modifica, per recuperare dopo un arresto
    - Avviso alla chiusura della scheda se ci sono modifiche non salvate
    ==================================================================================== */
-const SALVA = { a: 0, auto: null, timer: null, ogni10: true, ultimaCopia: 0, coda: Promise.resolve() };
+const SALVA = { errore: null, a: 0, auto: null, timer: null, ogni10: true, ultimaCopia: 0, coda: Promise.resolve() };
 const nonSalvato = () => G.aperto() && G.S.modifiche !== SALVA.a;
 
 function scaricaBlob(blob, nome) {
@@ -28,12 +28,65 @@ async function scarica() {
 function statoSalvataggio() {
   const s = $('#stato'); if (!s) return;
   const no = nonSalvato();
-  s.textContent = no ? '● Modifiche non salvate' : SALVA.auto ? '✓ Salvato in ' + SALVA.auto.name : G.S.modifiche ? '✓ Scaricato' : '';
-  s.className = 'stato' + (no ? ' no' : '');
+  s.textContent = SALVA.errore ? '⚠ Il file NON si aggiorna' : no ? '● Modifiche non salvate' : SALVA.auto ? '✓ Salvato in ' + SALVA.auto.name : G.S.modifiche ? '✓ Scaricato' : '';
+  s.className = 'stato' + (no || SALVA.errore ? ' no' : '');
   $('#undo').disabled = !G.S.undo.length; $('#redo').disabled = !G.S.redo.length;
   $('#auto').textContent = SALVA.auto ? 'Automatico: su file' : window.showSaveFilePicker ? 'Automatico: scegli il file…' : 'Automatico: attivo';
   $('#avvisoauto').textContent = '⚠ Salvataggio automatico attivo (' + (SALVA.auto ? 'file «' + SALVA.auto.name + '»' : 'browser e copia ogni 10 modifiche')
     + '): è solo un aiuto, non farci affidamento. Prima di chiudere premi «Scarica».';
+  if (window.matchMedia('(pointer: coarse)').matches) $('#avvisoauto').textContent = '⚠ Su telefono l\'avviso di chiusura può non comparire: premi «Scarica» spesso.';
+  $('#avvisoauto').classList.toggle('grave', !!SALVA.errore);
+  if (SALVA.errore) $('#avvisoauto').innerHTML = `<b>⚠ ATTENZIONE: NON riesco a scrivere in «${esc(SALVA.auto ? SALVA.auto.name : '')}». Le ultime modifiche NON sono nel file.</b>
+    <button class="btn" data-auto="scarica">⬇ Scarica ora</button><button class="btn" data-auto="riprova">Riprova</button><button class="btn" data-auto="scegli">Scegli un altro file</button>`;
+}
+/** scrittura fallita: barra rossa fissa; la finestra compare una volta, senza coprire un'altra già aperta */
+function guastoAuto(e) {
+  const nuovo = !SALVA.errore;
+  SALVA.errore = (e && (e.message || e.name)) || 'errore sconosciuto';
+  statoSalvataggio();
+  if (!nuovo || !$('#dlg').hidden) return;
+  dlg('⚠ Il salvataggio automatico NON funziona', `<p><b>Non riesco a scrivere in «${esc(SALVA.auto ? SALVA.auto.name : '')}»: le ultime modifiche NON sono nel file.</b></p>
+    <p>Possibili cause: <b>permesso negato</b>, cartella di sola lettura, disco o chiavetta <b>scollegati</b>, file spostato o aperto da un altro programma.</p>
+    <p class="note">Dettaglio del browser: ${esc(SALVA.errore)}</p>
+    <p class="errore">Scarica subito il file, poi scegli un'altra posizione.</p>
+    <div class="azioni"><button class="btn" id="no">Ho capito</button><button class="btn" id="altro">Scegli un altro file</button><button class="btn primary" id="si">⬇ Scarica adesso</button></div>`,
+  () => {
+    $('#no').onclick = chiudiDlg;
+    $('#altro').onclick = () => { chiudiDlg(); attivaAuto(); };
+    $('#si').onclick = async () => { await scarica(); chiudiDlg(); };
+  });
+}
+async function riprovaAuto() {
+  try { if (SALVA.auto.requestPermission) await SALVA.auto.requestPermission({ mode: 'readwrite' }); } catch (e) { /* lo dirà la scrittura */ }
+  try { await scriviAuto(); setBanner('Ora il file è aggiornato: «' + SALVA.auto.name + '».'); } catch (e) { setBanner('Ancora non riesco a scrivere: scarica il file.', true); }
+}
+/** apre il file con il permesso di riscriverlo (Chrome/Edge), dopo aver messo al sicuro l'originale */
+async function apriConSalvataggio() {
+  const m = $('#startmsg');
+  let h, f;
+  try {
+    [h] = await window.showOpenFilePicker({ types: [{ description: 'Database Gramps', accept: { 'application/gzip': ['.gramps', '.gpkg'] } }] });
+    f = await h.getFile();
+  } catch (e) { if (e.name !== 'AbortError') m.textContent = 'Non riesco ad aprire il file: ' + e.message; return; }
+  if (!/\.(gramps|gpkg)$/i.test(f.name)) { m.textContent = 'Il salvataggio nel file funziona solo con .gramps e .gpkg: usa il pulsante «Apri senza salvare nel file».'; return; }
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const copia = f.name.replace(/\.(gramps|gpkg)$/i, x => `_originale_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${x}`);
+  dlg('Salvare direttamente in questo file?', `<p><b>Ogni modifica verrà scritta SOPRA «${esc(f.name)}».</b></p>
+    <p>Appena confermi scarico una <b>copia dell'originale</b> («${esc(copia)}») nella cartella Download: <b>conservala</b>.</p>
+    <p class="errore">Non tenere lo stesso file aperto in altri programmi, e non farci affidamento: prima di chiudere controlla che in alto ci sia «✓ Salvato».</p>
+    <div class="azioni"><button class="btn" id="no">Annulla</button><button class="btn" id="senza">Apri senza salvare nel file</button><button class="btn primary" id="si">Sì, salva in questo file</button></div>`,
+  () => {
+    $('#no').onclick = chiudiDlg;
+    $('#senza').onclick = () => { chiudiDlg(); apriFile(f); };
+    $('#si').onclick = async () => {
+      let ok = 'granted';
+      try { if (h.requestPermission) ok = await h.requestPermission({ mode: 'readwrite' }); } catch (e) { ok = 'denied'; }
+      chiudiDlg();
+      scaricaBlob(new Blob([await f.arrayBuffer()]), copia);
+      await apriFile(f, h);
+      if (SALVA.auto && ok !== 'granted') guastoAuto(new Error('permesso di scrittura non concesso'));
+    };
+  });
 }
 async function attivaAuto() {
   if (!window.showSaveFilePicker) { setBanner('Questo browser non permette di scrivere direttamente su file: resta attiva la copia scaricata ogni 10 modifiche. Con Chrome o Edge il salvataggio automatico funziona.', true); return; }
@@ -42,7 +95,7 @@ async function attivaAuto() {
     SALVA.auto = await window.showSaveFilePicker({ suggestedName: nome, types: [{ description: 'Database Gramps', accept: { 'application/gzip': ['.' + G.S.formato] } }] });
     await scriviAuto();
     setBanner('Salvataggio automatico attivo su «' + SALVA.auto.name + '».');
-  } catch (e) { if (e.name !== 'AbortError') { SALVA.auto = null; setBanner('Salvataggio automatico non riuscito: ' + e.message, true); } }
+  } catch (e) { if (e.name !== 'AbortError') guastoAuto(e); }
   statoSalvataggio();
 }
 /** le scritture sono in coda: due modifiche ravvicinate non si pestano */
@@ -50,8 +103,9 @@ function scriviAuto() {
   SALVA.coda = SALVA.coda.catch(() => {}).then(async () => {
     const h = SALVA.auto; if (!h) return;
     const n = G.S.modifiche, f = await G.esporta();
-    const w = await h.createWritable(); await w.write(f.blob); await w.close();
-    SALVA.a = n; statoSalvataggio();
+    try { const w = await h.createWritable(); await w.write(f.blob); await w.close(); }
+    catch (e) { if (SALVA.auto === h) guastoAuto(e); throw e; }
+    SALVA.a = n; SALVA.errore = null; statoSalvataggio();
   });
   return SALVA.coda;
 }
@@ -59,8 +113,9 @@ function scriviAuto() {
 /** proposta all'apertura: il browser scrive su un file solo se lo si sceglie con un clic */
 function proponiAuto() {
   const conFile = !!window.showSaveFilePicker;
-  dlg('Salvataggio automatico', `<p>È <b>già attivo</b>: copia nel browser a ogni modifica e file scaricato ogni 10 modifiche.</p>
-    ${conFile ? '<p>Con un clic puoi anche scegliere un file da aggiornare <b>a ogni modifica</b>.</p>' : '<p class="note">Questo browser non può scrivere direttamente su un file: con Chrome o Edge si può.</p>'}
+  dlg('Salvataggio automatico', `<p><b>Il file che hai aperto NON viene modificato.</b></p>
+    <p>Sono già attivi: copia nel browser a ogni modifica e <b>file scaricato ogni 10 modifiche</b>.</p>
+    ${conFile ? '<p>Con un clic puoi scegliere un <b>file nuovo</b> da aggiornare <b>a ogni modifica</b>.</p>' : '<p class="note"><b>Questo browser non può scrivere direttamente su un file</b>: con Chrome o Edge su computer si può.</p>'}
     <p class="errore">Non farci affidamento: può interrompersi senza che tu te ne accorga. Prima di chiudere premi sempre «Scarica» e conserva il file.</p>
     <div class="azioni">${conFile ? '<button class="btn" id="no">Continua senza file</button><button class="btn primary" id="si">Scegli il file…</button>' : '<button class="btn primary" id="no">Ho capito</button>'}</div>`,
   () => {
@@ -70,17 +125,52 @@ function proponiAuto() {
 }
 
 // ---------------------------------------------------------------- tema chiaro/scuro
-const TEMI = { auto: '◐ Tema: automatico', light: '☀ Tema: chiaro', dark: '☾ Tema: scuro' };
-let TEMA = 'auto';
+// senza scelta si segue il computer; ogni clic passa al tema OPPOSTO a quello che si vede
+let TEMA = null;
+const scuroSistema = window.matchMedia('(prefers-color-scheme: dark)');
+const eScuro = () => TEMA ? TEMA === 'dark' : scuroSistema.matches;
 function applicaTema(t) {
-  TEMA = TEMI[t] ? t : 'auto';
-  if (TEMA === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = TEMA;
-  for (const id of ['#tema', '#tema0']) { const b = $(id); if (b) b.textContent = TEMI[TEMA]; }
+  TEMA = t === 'dark' || t === 'light' ? t : null;
+  if (TEMA) document.documentElement.dataset.theme = TEMA; else delete document.documentElement.dataset.theme;
+  for (const id of ['#tema', '#tema0']) { const b = $(id); if (b) b.textContent = eScuro() ? '☀ Chiaro' : '☾ Scuro'; }
 }
 function cambiaTema() {
-  const giro = Object.keys(TEMI);
-  applicaTema(giro[(giro.indexOf(TEMA) + 1) % giro.length]);
+  applicaTema(eScuro() ? 'light' : 'dark');
   try { localStorage.setItem('albero-tema', TEMA); } catch (e) { /* solo la preferenza: si può perdere */ }
+}
+scuroSistema.addEventListener('change', () => applicaTema(TEMA));
+
+// ---------------------------------------------------------------- guida
+function dlgGuida() {
+  const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
+  dlg('Come si usa', t('Muoversi nell\'albero', [
+    ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
+    ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],
+    ['✔ SELEZIONATO', 'la casella color oro è <b>la persona che hai selezionato</b>: la sua scheda è a destra'],
+    ['Un clic', '<b>seleziona</b> la persona e apre la sua scheda'],
+    ['Doppio clic', 'apre i <b>rami di quella persona</b>: l\'albero si ricentra su di lei e mostra antenati, fratelli e discendenti'],
+    ['⋯ in una casella', 'ha altri parenti non mostrati: cliccalo per aprirli'],
+    ['✕ Deseleziona (o Esc)', 'toglie la selezione e mostra <b>l\'albero completo</b>'],
+    ['Trascina · rotellina', 'sposta e ingrandisce; «Vedi tutto» inquadra tutto'],
+    ['Su telefono', '<b>doppio tocco</b> apre i rami, <b>due dita</b> ingrandiscono, la barra in basso apre la scheda. L\'avviso di chiusura può non comparire: scarica spesso']])
+  + t('Aggiungere e modificare', [
+    ['Casella tratteggiata', '<b>è vuota</b>, qui manca qualcuno: si apre la piccola finestra per inserire <b>solo quel genitore</b>'],
+    ['+ sotto la casella (o «+ Parente»)', 'si apre lo schema <b>con tutti i parenti</b>: genitori, fratelli, partner, figli, adottivi, zii, cugini…'],
+    ['✎ Modifica', 'nome, date, luoghi, eventi, note, famiglie'],
+    ['Collega…', 'aggancia un ramo scollegato a una persona'],
+    ['↶', '<b>annulla</b> l\'ultima modifica']])
+  + t('Trovare', [
+    ['Cerca in alto', 'porta subito alla persona'],
+    ['★', 'sceglie la persona principale'],
+    ['Schede in alto', 'nuclei, antenati, ventaglio, discendenti, elenchi, relazioni, parentele, linee di vita, luoghi']])
+  + t('Salvare (importante)', [
+    ['⬇ Scarica', 'salva il file: <b>fallo sempre prima di chiudere</b>'],
+    ['Apri e salva da solo', '<b>solo Chrome/Edge</b>, scegliendo il file col pulsante ①: <b>viene sovrascritto</b> a ogni modifica (con copia dell\'originale)'],
+    ['Trascinare il file', 'lo apre <b>senza modificarlo</b>: non salva da solo nel tuo file'],
+    ['Barra rossa', '<b>il file NON si sta aggiornando</b>: scarica subito'],
+    ['Automatico', 'è solo un aiuto: <b>non farci affidamento</b>'],
+    ['In Gramps', 'crea un albero <b>nuovo e vuoto</b> e importa il file scaricato']])
+  + '<div class="azioni"><button class="btn primary" id="ok">Ho capito</button></div>', () => { $('#ok').onclick = chiudiDlg; });
 }
 
 // ---------------------------------------------------------------- bozza di recupero
@@ -108,8 +198,8 @@ async function leggiBozza() {
 function dopoModifica(label) {
   statoSalvataggio(); bozza();
   clearTimeout(SALVA.timer);
-  if (SALVA.auto) SALVA.timer = setTimeout(() => scriviAuto().catch(e => setBanner('Salvataggio automatico non riuscito: ' + e.message + '. Usa «Scarica».', true)), 600);
-  else if (SALVA.ogni10 && G.S.modifiche - SALVA.ultimaCopia >= 10) scarica();
+  if (SALVA.auto) SALVA.timer = setTimeout(() => scriviAuto().catch(() => {}), 600);   // l'errore lo mostra guastoAuto
+  if ((!SALVA.auto || SALVA.errore) && SALVA.ogni10 && G.S.modifiche - SALVA.ultimaCopia >= 10) scarica();
   setBanner(label + '.');
 }
 
@@ -119,18 +209,23 @@ function mostraApp() {
   AI.azzera(); $('#aib0').hidden = false;
   ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
   $('#nomefile').textContent = G.S.nomeFile;
-  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null;
+  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null;
   aggiorna(); statoSalvataggio();
 }
-async function apriFile(f) {
+async function apriFile(f, scrivibile) {
   if (!f) return;
   const m = $('#startmsg'); m.textContent = 'Lettura in corso…';
   try {
     await G.apri(await f.arrayBuffer(), f.name);
     m.textContent = '';
     mostraApp();
-    setBanner('Caricato «' + f.name + '». L\'originale non viene toccato: per conservare le modifiche usa «Scarica».');
-    proponiAuto();
+    if (scrivibile) {
+      SALVA.auto = scrivibile; statoSalvataggio();
+      setBanner('Caricato «' + f.name + '»: ogni modifica viene salvata in questo file. Doppio clic su una persona per aprire i suoi rami.');
+    } else {
+      setBanner('Caricato «' + f.name + '». Il file non viene modificato. Doppio clic su una persona per aprire i suoi rami; il resto è in «? Guida».');
+      proponiAuto();
+    }
   } catch (e) {
     m.textContent = 'Non riesco a leggere il file: ' + e.message + ' Servono .gramps, .gpkg o XML di Gramps (in Gramps: Albero genealogico → Esporta).';
   }
@@ -180,10 +275,21 @@ function avvio() {
   const scegli = $('#file');
   scegli.addEventListener('change', () => { apriFile(scegli.files[0]); scegli.value = ''; });
   $('#nuovo').onclick = () => { G.nuovo(); mostraApp(); proponiAuto(); };
-  let salvato = 'auto';
-  try { salvato = localStorage.getItem('albero-tema') || 'auto'; } catch (e) { /* memoria non disponibile */ }
+  let salvato = null;
+  try { salvato = localStorage.getItem('albero-tema'); } catch (e) { /* memoria non disponibile */ }
   applicaTema(salvato);
   $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
+  $('#guida').onclick = dlgGuida; $('#guida0').onclick = dlgGuida;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || $('#app').hidden || !$('#dlg').hidden || !$('#aip').hidden) return;
+    if (e.target.matches && e.target.matches('input,textarea,select')) return;
+    deseleziona();
+  }, true);   // in cattura: vede la finestra ancora aperta, prima che Esc la chiuda
+  if (window.matchMedia('(pointer: coarse)').matches) $('#file').removeAttribute('accept');
+  const conFile = !!(window.showOpenFilePicker && window.showSaveFilePicker);
+  $('#modoauto').hidden = !conFile; $('#noauto').hidden = conFile;
+  if (!conFile) $('#titolo2').innerHTML = 'Apri il tuo file';
+  $('#apriauto').onclick = apriConSalvataggio;
   const dz = $('#dz');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
@@ -212,11 +318,13 @@ function avvio() {
     if (e.key === 'Escape' && !$('#dlg').hidden) { chiudiDlg(); return; }
     if (!(e.ctrlKey || e.metaKey) || !G.aperto()) return;
     const k = e.key.toLowerCase();
-    if (k === 's') { e.preventDefault(); SALVA.auto ? scriviAuto() : scarica(); }
+    if (k === 's') { e.preventDefault(); SALVA.auto && !SALVA.errore ? scriviAuto().catch(() => {}) : scarica(); }
     else if (k === 'z' && $('#dlg').hidden && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? G.ripeti() : G.annulla(); aggiorna(); }
   });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) { setBanner(''); return; }
+    const au = e.target.closest('[data-auto]');
+    if (au) { ({ scarica: () => scarica(), riprova: riprovaAuto, scegli: attivaAuto })[au.dataset.auto](); return; }
     const t = s => e.target.closest('[' + s + ']');
     let x;
     if ((x = t('data-act'))) {
@@ -230,6 +338,8 @@ function avvio() {
       else if (a === 'legami') dlgPersona(FOCUS, 'fam');
       else if (a === 'centra') { if (!VISTE_ALBERO.includes(VIEW)) VIEW = 'nuclei'; centra(FOCUS); }
       else if (a === 'casa') centra(ME);
+      else if (a === 'desel') deseleziona();
+      else if (a === 'foglio') apriScheda(!SCHEDA_APERTA);
       else if (a === 'svg') salvaSvg();
       else if (a === 'csv') esportaCsv();
       else if (a === 'calc') { CALC = { a: ME, b: FOCUS }; setView('calc'); }

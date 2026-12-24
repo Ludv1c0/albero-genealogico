@@ -14,14 +14,22 @@
 <div class="start" id="start">
   <div class="card">
     <h2 style="font-size:28px">Albero genealogico</h2>
-    <p class="lead">Carica il tuo database Gramps per cominciare. Il file resta su questo computer.</p>
+    <p class="lead">Carica il tuo database Gramps per cominciare. <b>I dati restano su questo computer.</b></p>
+    <div class="modo" id="modoauto" hidden>
+      <h3>① Apri e <b>salva da solo</b> nel file</h3>
+      <p><b>Il file che scegli viene sovrascritto a ogni modifica.</b> Prima ti scarico una <b>copia dell'originale</b>. Funziona solo <b>scegliendolo da questo pulsante</b> (non trascinandolo), in <b>Chrome o Edge</b>.</p>
+      <button class="btn primary" id="apriauto">Scegli il file e salva automaticamente</button>
+    </div>
     <div class="drop-zone" id="dz">
-      <p style="margin:0 0 12px">Trascina qui un file <b>.gramps</b> o <b>.gpkg</b>, oppure</p>
-      <label class="btn primary" style="display:inline-block;cursor:pointer">Scegli il file<input id="file" type="file" accept=".gramps,.gpkg,.xml,.gz" hidden></label>
+      <h3 id="titolo2">② Apri <b>senza toccare</b> il file</h3>
+      <p style="margin:0 0 12px"><b>Il tuo file non viene modificato</b>: per conservare le modifiche devi premere <b>Scarica</b>. Trascina qui un file <b>.gramps</b> o <b>.gpkg</b>, oppure</p>
+      <label class="btn primary" style="display:inline-block;cursor:pointer">Apri senza salvare nel file<input id="file" type="file" accept=".gramps,.gpkg,.xml,.gz" hidden></label>
       <p class="note" style="margin:12px 0 0">In Gramps: Albero genealogico → Esporta → «Gramps XML».</p>
     </div>
+    <p class="note" id="noauto" hidden><b>Questo browser non può salvare da solo nel tuo file.</b> Per farlo usa <b>Chrome o Edge su computer</b>.</p>
     <button class="btn" id="nuovo">Inizia un albero vuoto</button>
     <button class="btn" id="tema0"></button>
+    <button class="btn" id="guida0">? Guida</button>
     <p class="note">Software realizzato per solo scopo personale, senza alcuna garanzia. Nessuna responsabilità su funzionamento e uso, sui dati e sul loro utilizzo, né su eventuali danni arrecati. Vietato l'uso a scopo di lucro. Licenza <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p>
     <p class="errore" id="startmsg"></p>
     <div id="riprendi" hidden></div>
@@ -40,6 +48,7 @@
       <button class="btn primary" id="scarica" title="Ctrl/Cmd+S">⬇ Scarica</button>
       <button class="btn" id="auto"></button>
       <button class="btn" id="tema"></button>
+      <button class="btn" id="guida" title="Come si usa">? Guida</button>
       <button class="btn" id="chiudi">Chiudi</button>
     </div>
   </header>

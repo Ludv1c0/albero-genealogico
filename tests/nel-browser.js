@@ -136,8 +136,46 @@
 
     // ---- tema
     const sfondo = () => getComputedStyle(document.body).backgroundColor, tema = document.getElementById('tema');
-    tema.click(); const chiaro = sfondo(); tema.click(); const scuro = sfondo(); tema.click();
-    t('tema chiaro e scuro a scelta, poi di nuovo automatico', chiaro !== scuro && !document.documentElement.dataset.theme && /automatico/.test(tema.textContent), chiaro + ' / ' + scuro);
+    const t0 = sfondo(); tema.click(); const t1 = sfondo(); tema.click();
+    t('tema: ogni clic passa all\'altro', t0 !== t1 && sfondo() === t0, t0 + ' / ' + t1);
+    localStorage.removeItem('albero-tema'); applicaTema(null);
+
+    // ---- apertura con salvataggio nel file, e scrittura che fallisce (file e finestre simulati)
+    {
+      const copie = [], veroScarica = window.scaricaBlob, veroOpen = window.showOpenFilePicker;
+      window.scaricaBlob = (blob, nome) => copie.push({ blob, nome });
+      let scritte = 0, rotto = false;
+      const file = new File([bytes(DATI)], 'famiglia.gramps');
+      window.showOpenFilePicker = async () => [{ name: file.name, getFile: async () => file, requestPermission: async () => 'granted',
+        createWritable: async () => { if (rotto) throw new DOMException('permesso revocato', 'NotAllowedError'); return { write: async () => {}, close: async () => { scritte++; } }; } }];
+      const attendi = () => new Promise(r => setTimeout(r, 1200));
+      await apriConSalvataggio();
+      t('chiede conferma prima di sovrascrivere', /scritta SOPRA/.test(document.getElementById('dlg').textContent));
+      document.getElementById('si').click(); await attendi();
+      t('scarica la copia dell\'originale prima di tutto', copie.length === 1 && /^famiglia_originale_.*\.gramps$/.test(copie[0].nome) && copie[0].blob.size === file.size, copie.map(c => c.nome));
+      api('nuova_persona', { dati: nuova('Nelfile', 'F') }); await attendi();
+      t('salva nel file aperto', scritte === 1 && !nonSalvato() && !SALVA.errore, scritte);
+      rotto = true; api('nuova_persona', { dati: nuova('Persa', 'F') }); await attendi();
+      t('se non riesce a scrivere lo dice forte', /NON funziona/.test(document.getElementById('dlg').textContent) && document.getElementById('avvisoauto').classList.contains('grave') && /NON si aggiorna/.test(document.getElementById('stato').textContent) && nonSalvato());
+      chiudiDlg(); rotto = false; document.querySelector('[data-auto=riprova]').click(); await attendi();
+      t('«Riprova» rimette a posto', !SALVA.errore && !nonSalvato() && !document.getElementById('avvisoauto').classList.contains('grave'), SALVA.errore);
+      window.scaricaBlob = veroScarica; window.showOpenFilePicker = veroOpen; SALVA.auto = null;
+    }
+
+    // ---- impostazioni dell'assistente: servizi preimpostati
+    {
+      localStorage.removeItem('albero-ai'); sessionStorage.removeItem('albero-ai');
+      const aip = document.getElementById('aip'); aip.hidden = true; AI.apri();
+      const sel = document.getElementById('aiserv'), url = document.getElementById('aiurl'), testo = () => aip.textContent;
+      t('OpenRouter preselezionato con il link per la chiave', sel.value === 'openrouter' && url.value === 'https://openrouter.ai/api/v1' && !!aip.querySelector('a[href="https://openrouter.ai/settings/keys"]') && /Richiedi qui la chiave API/.test(testo()));
+      t('avviso su privacy, responsabilità e chiave locale', /privacy policy/.test(testo()) && /non ci si assume/.test(testo()) && /solo in questo browser/.test(testo()) && !/gratu/i.test(testo()));
+      const attesi = { openai: 'api.openai.com', gemini: 'generativelanguage.googleapis.com', claude: 'api.anthropic.com', mistral: 'api.mistral.ai', ollama: 'localhost' };
+      const sbagliati = Object.entries(attesi).filter(([k, h]) => { sel.value = k; sel.onchange(); return new URL(url.value).hostname !== h; });
+      t('ogni servizio imposta il suo indirizzo', !sbagliati.length, sbagliati);
+      sel.value = 'altro'; sel.onchange(); url.value = 'https://mio.esempio/v1'; url.oninput();
+      t('indirizzo libero accettato', sel.value === 'altro' && url.value === 'https://mio.esempio/v1');
+      aip.hidden = true;
+    }
 
     // ---- pacchetto .gpkg: i media restano
     await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');

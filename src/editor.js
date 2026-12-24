@@ -87,7 +87,8 @@ function dlgAggiungi(pid) {
   const b = (k, area, testo, sotto) => `<button class="rel ${PARENTI[k][1]}" style="grid-area:${area}" data-k="${k}"><b>${testo || PARENTI[k][0]}</b>${sotto ? `<small>${esc(sotto)}</small>` : ''}</button>`;
   const gen = (k, id, area) => id ? `<div class="rel gia ${PARENTI[k][1]}" style="grid-area:${area}">${esc(fullName(P(id)))}<small>${PARENTI[k][0]} già inserito/a</small></div>` : b(k, area, 'Aggiungi ' + PARENTI[k][0].toLowerCase());
   const sp = spousesOf(pid);
-  dlg('Aggiungi un parente di ' + fullName(p), `
+  dlg('Tutti i parenti di ' + fullName(p), `
+    <p class="note">I riquadri <b>tratteggiati e sbiaditi</b> sono già inseriti; gli altri si possono <b>aggiungere</b>.</p>
     <div class="stella">
       ${gen('padre', f && f.f, 'pa')}${gen('madre', f && f.m, 'ma')}
       ${b('fratello', 'fr', 'Aggiungi fratello')}${b('sorella', 'so', 'Aggiungi sorella')}
@@ -198,12 +199,13 @@ function dlgParente(pid, k, opz) {
 /** casella tratteggiata: genitore mancante */
 function dlgBuco(gh) {
   const et = gh.slot === 'father' ? 'Padre' : 'Madre', figlio = P(gh.cid);
-  dlg(`${et} di ${fullName(figlio)}`, `
+  dlg(`Casella vuota: inserisci ${gh.slot === 'father' ? 'il padre' : 'la madre'} di ${fullName(figlio)}`, `
     ${radio('modo', 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente']])}
     <div id="bn">${formNuova(gh.slot === 'father' ? 'M' : 'F', gh.slot === 'father' ? figlio.s : '')}</div><div id="be">${selettore('sel', 'Chi è')}</div>
-    <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
+    <div class="azioni"><button class="btn" id="tuttip">Un altro tipo di parente…</button><button class="btn primary" id="ok">Salva</button></div>`,
   d => {
     sceltaModo(d); montaForm(d); montaSelettore('sel');
+    $('#tuttip').onclick = () => dlgAggiungi(gh.cid);
     $('#ok').onclick = () => {
       const args = { figlio_id: gh.cid, ruolo: gh.slot, famiglia_id: gh.fid || '' };
       if (rad('modo') === 'n') args.nuova = datiNuova();

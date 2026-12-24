@@ -222,8 +222,20 @@ function panZoom(svg, vb0, cambiata) {
   }
   const pt = (e) => { const r = svg.getBoundingClientRect(); return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]]; };
   svg.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pt(e); zoom(e.deltaY < 0 ? .85 : 1.18, x, y); }, { passive: false });
-  let drag = null, moved = false;
-  svg.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
+  let drag = null, moved = false, pizzico = 0;
+  const dita = new Map();
+  const distanza = () => { const [a, b] = [...dita.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+  const lascia = e => { dita.delete(e.pointerId); if (dita.size < 2) pizzico = 0; };
+  svg.addEventListener('pointerdown', e => { dita.set(e.pointerId, e); if (dita.size === 2) { pizzico = distanza(); drag = null; moved = true; } });
+  svg.addEventListener('pointermove', e => {
+    if (!dita.has(e.pointerId)) return;
+    dita.set(e.pointerId, e);
+    if (dita.size !== 2 || !pizzico) return;
+    const d = distanza(), [a, b] = [...dita.values()];
+    if (d > 0) { const [x, y] = pt({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }); zoom(pizzico / d, x, y); pizzico = d; }
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => svg.addEventListener(n, lascia));
+  svg.addEventListener('pointerdown', e => { if (dita.size > 1 || e.button > 0) return; drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
   svg.addEventListener('pointermove', e => {
     if (!drag) return;
     const r = svg.getBoundingClientRect(), dx = e.clientX - drag.x, dy = e.clientY - drag.y;

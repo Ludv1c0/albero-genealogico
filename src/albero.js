@@ -6,7 +6,18 @@
    Le caselle tratteggiate sono "buchi": cliccandole si inserisce il parente mancante.
    ==================================================================================== */
 const CW = 156, CH = 60, GAPX = 18, GAPP = 14, GAPY = 74;
-const OPZ = { buchi: 'diretti', generazioni: 6 };     // buchi: diretti | tutti | no
+const OPZ = { buchi: 'diretti', generazioni: 6, colori: true };     // buchi: diretti | tutti | no
+// preferenze di visualizzazione ricordate nel browser (nessun dato dell'albero)
+function leggiOpzioni() {
+  try {
+    const o = JSON.parse(localStorage.getItem('albero-opzioni') || '{}');
+    if (['diretti', 'tutti', 'no'].includes(o.buchi)) OPZ.buchi = o.buchi;
+    if ([2, 3, 4, 5, 6, 8, 12, 40].includes(o.generazioni)) OPZ.generazioni = o.generazioni;
+    if (typeof o.colori === 'boolean') OPZ.colori = o.colori;
+  } catch (e) { /* preferenze non disponibili */ }
+}
+function salvaOpzioni() { try { localStorage.setItem('albero-opzioni', JSON.stringify(OPZ)); } catch (e) {} }
+leggiOpzioni();
 let CENTRO = null, VB = null, ULTIMA_CHIAVE = '';
 
 // ---------------------------------------------------------------- insiemi di persone
@@ -238,14 +249,17 @@ function scheda(nodo, p) {
   if (nodo.ghost) {
     const et = nodo.ghost.slot === 'father' ? 'padre' : 'madre';
     return `<g class="ghost" data-ghost="${esc(JSON.stringify(nodo.ghost))}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="Aggiungi ${et} di ${esc(fullName(P(nodo.ghost.cid)))}">
-      <rect width="${CW}" height="${CH}" rx="9"/><text x="${CW / 2}" y="${CH / 2 - 2}" class="piu">+</text><text x="${CW / 2}" y="${CH - 11}" class="gt">${et}</text></g>`;
+      <rect width="${CW}" height="${CH}" rx="9"/><text x="${CW / 2}" y="${CH / 2 - 2}" class="piu">+</text><text x="${CW / 2}" y="${CH - 11}" class="gt">vuota · inserisci ${et}</text></g>`;
   }
-  const h = P(nodo.pid), sel = nodo.pid === FOCUS;
+  const h = P(nodo.pid), sel = nodo.pid === FOCUS && !deselezionato();
   const col = h.g === 'M' ? 'var(--m)' : h.g === 'F' ? 'var(--f)' : 'var(--u)';
   const nascosti = [...parentsOf(h.id), ...childrenOf(h.id), ...spousesOf(h.id), ...siblingsOf(h.id)].filter(r => !VISIBILI.has(r)).length;
-  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
+  const tinta = RAMO_NODI.get(nodo.key), attenua = OPZ.colori && !deselezionato() && !sel && !tinta;
+  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}${tinta ? ' inramo' : ''}${attenua ? ' fuoriramo' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
+    ${tinta && !sel ? `<rect class="alone-ramo" x="-4" y="-4" width="${CW + 8}" height="${CH + 8}" rx="12" style="stroke:${tinta}"/>` : ''}
     <rect class="bg" width="${CW}" height="${CH}" rx="9" style="stroke:${col}"/>
     <rect x="6" y="8" width="5" height="${CH - 16}" rx="2.5" fill="${col}"/>
+    ${sel ? `<g class="etichetta" transform="translate(8,-9)"><rect width="96" height="15" rx="7.5"/><text x="48" y="11">✔ SELEZIONATO</text></g>` : ''}
     <text x="18" y="20" class="nm">${esc(taglia(h.vuota ? 'Sconosciuto/a' : (h.n || '?'), 20))}</text>
     <text x="18" y="36" class="nm">${esc(taglia(h.s || '', 20))}</text>
     <text x="18" y="51" class="an">${esc(taglia(anni(h), 24))}</text>
@@ -260,33 +274,98 @@ const anni = p => {
   return a && m ? `${c}${a} – ${m}` : a ? `${c}n. ${a}${p.d ? ' †' : ''}` : m ? '† ' + m : p.d ? '†' : '';
 };
 
-function linee(fam, pos, orizz) {
-  let s = '', k = 0;
+// ---------------------------------------------------------------- linee e rami colorati
+// colori leggibili su fondo chiaro e scuro (l'oro resta riservato alla persona selezionata)
+const TINTE = ['#e4572e', '#2f7ff0', '#2ea44f', '#b04ad8', '#0fa3b1', '#d6336c', '#8c8a00', '#7a5cff'];
+let ULTIMI_COLORI = [], RAMO_NODI = new Map();
+
+/** due collegamenti che si toccano o si incrociano non devono avere lo stesso colore */
+function assegnaTinte(voci) {
+  const messe = [];
+  for (const v of voci) {
+    const vicine = messe.filter(m => m.box[0] <= v.box[2] + 8 && v.box[0] <= m.box[2] + 8 && m.box[1] <= v.box[3] + 8 && v.box[1] <= m.box[3] + 8);
+    const usi = TINTE.map((t, i) => ({ t, n: vicine.filter(m => m.tinta === t).length, i }));
+    const parti = messe.length % TINTE.length;
+    usi.sort((a, b) => a.n - b.n || ((a.i - parti + TINTE.length) % TINTE.length) - ((b.i - parti + TINTE.length) % TINTE.length));
+    v.tinta = usi[0].t;
+    messe.push(v);
+  }
+  return messe;
+}
+/** disegna i collegamenti; con i colori: una tinta per famiglia, e in evidenza la discendenza del selezionato */
+function linee(fam, pos, orizz, nodi) {
+  const colora = OPZ.colori, scelto = colora && !deselezionato() ? FOCUS : null;
+  const avi = scelto ? antenatiSet(scelto, 60) : new Set(), prole = scelto ? discendenti(new Set([scelto])) : new Set();
+  const pid = k => nodi.get(k) && nodi.get(k).pid;
+  const corsie = [];                                 // tratti orizzontali gia' occupati
+  const voci = [];
   for (const f of fam) {
     const P_ = f.par.map(x => pos.get(x)), C = f.ch.map(x => pos.get(x));
     if (orizz) {
       const c = C[0], cx = c.x + CW, cy = c.y + CH / 2, mx = cx + 23;
-      P_.forEach(p => { s += `<path d="M${cx},${cy}H${mx}V${p.y + CH / 2}H${p.x}"/>`; });
+      f.par.forEach((k, i) => {
+        const p = P_[i], d = `M${cx},${cy}H${mx}V${p.y + CH / 2}H${p.x}`;
+        const figlio = pid(f.ch[0]), gen = pid(k);
+        voci.push({ base: [[d, '']], in: figlio && gen && ((avi.has(figlio) && avi.has(gen)) || (prole.has(figlio) && prole.has(gen))) ? [d] : [], chi: [k, ...f.ch], box: [cx, Math.min(cy, p.y + CH / 2), p.x, Math.max(cy, p.y + CH / 2)] });
+      });
       continue;
     }
-    const sfalsa = ((k++ % 5) - 2) * 6;
-    let ux = null, uy = null;
+    const base = [];
+    let ux = null, uy = null, unione = null;
     if (P_.length) {
       const ord = P_.slice().sort((a, b) => a.x - b.x);
       if (ord.length === 2) {
         const [a, b] = ord;
-        if (Math.abs(b.x - a.x - CW - GAPP) < 2 && a.y === b.y) { ux = a.x + CW + GAPP / 2; uy = a.y + CH / 2; s += `<path class="${f.fuori ? 'tr' : ''}" d="M${a.x + CW},${uy}H${b.x}"/>`; }
-        else { uy = Math.max(a.y, b.y) + CH + 12 + sfalsa / 2; ux = (a.x + b.x + CW) / 2; s += `<path class="${f.fuori ? 'tr' : ''}" d="M${a.x + CW / 2},${a.y + CH}V${uy}H${b.x + CW / 2}V${b.y + CH}"/>`; }
+        if (Math.abs(b.x - a.x - CW - GAPP) < 2 && a.y === b.y) { ux = a.x + CW + GAPP / 2; uy = a.y + CH / 2; unione = `M${a.x + CW},${uy}H${b.x}`; base.push([unione, f.fuori ? 'tr' : '']); }
+        else { uy = Math.max(a.y, b.y) + CH + 12; ux = (a.x + b.x + CW) / 2; unione = `M${a.x + CW / 2},${a.y + CH}V${uy}H${b.x + CW / 2}V${b.y + CH}`; base.push([unione, f.fuori ? 'tr' : '']); }
       } else { ux = ord[0].x + CW / 2; uy = ord[0].y + CH; }
     }
-    if (!C.length) continue;
-    const yb = (P_.length ? Math.max(...P_.map(p => p.y)) + CH + GAPY / 2 : Math.min(...C.map(c => c.y)) - 24) + sfalsa;
+    let yb = null;
     const xs = C.map(c => c.x + CW / 2); if (ux != null) xs.push(ux);
-    if (ux != null) s += `<path d="M${ux},${uy}V${yb}"/>`;
-    s += `<path d="M${Math.min(...xs)},${yb}H${Math.max(...xs)}"/>`;
-    C.forEach((c, i) => { s += `<path class="${f.nonBio && f.nonBio.has(f.ch[i]) ? 'tr' : ''}" d="M${c.x + CW / 2},${yb}V${c.y}"/>`; });
+    if (C.length) {
+      // ogni famiglia ha la sua «corsia»: due barre sovrapposte non finiscono una sull'altra
+      const y0 = P_.length ? Math.max(...P_.map(p => p.y)) + CH + GAPY / 2 : Math.min(...C.map(c => c.y)) - 24;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
+      for (const salto of [0, -8, 8, -16, 16, -24, 24]) {
+        yb = y0 + salto;
+        if (!corsie.some(l => Math.abs(l.y - yb) < 6 && l.x0 <= x1 + 6 && x0 <= l.x1 + 6)) break;
+      }
+      corsie.push({ y: yb, x0, x1 });
+      if (ux != null) base.push([`M${ux},${uy}V${yb}`, '']);
+      base.push([`M${x0},${yb}H${x1}`, '']);
+      C.forEach((c, i) => base.push([`M${c.x + CW / 2},${yb}V${c.y}`, f.nonBio && f.nonBio.has(f.ch[i]) ? 'tr' : '']));
+    }
+    // in evidenza: solo il percorso dai genitori ai figli che stanno nella linea del selezionato
+    const dentro = [], chi = [];
+    if (scelto) {
+      f.ch.forEach((k, i) => {
+        const c = C[i], figlio = pid(k);
+        const su = figlio && avi.has(figlio), giu = figlio && figlio !== scelto && prole.has(figlio);
+        const genitori = f.par.filter(g => pid(g) && (su ? avi.has(pid(g)) : giu && prole.has(pid(g))));
+        if (!genitori.length) return;
+        if (ux != null) dentro.push(`M${ux},${uy}V${yb}H${c.x + CW / 2}V${c.y}`); else dentro.push(`M${c.x + CW / 2},${yb}V${c.y}`);
+        if (unione) dentro.push(unione);
+        chi.push(k, ...genitori);
+      });
+    }
+    if (!base.length) continue;
+    const ys = [...P_.map(p => p.y + CH / 2), ...C.map(c => c.y)]; if (yb != null) ys.push(yb);
+    voci.push({ base, in: dentro, chi, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
   }
-  return `<g class="linee">${s}</g>`;
+  RAMO_NODI = new Map();
+  if (!colora) { ULTIMI_COLORI = []; return `<g class="linee">${voci.map(v => v.base.map(([d, c]) => `<path class="${c}" d="${d}"/>`).join('')).join('')}</g>`; }
+  // prima si colorano le linee in evidenza, cosi' tra loro sono sempre ben distinte
+  assegnaTinte(voci.filter(v => v.in.length).concat(voci.filter(v => !v.in.length)));
+  ULTIMI_COLORI = voci.map(v => ({ box: v.box, tinta: v.tinta, evidenza: !!v.in.length }));
+  let sotto = '', sopra = '';
+  for (const v of voci) {
+    const sfondo = scelto ? ' tenue' : '';
+    sotto += v.base.map(([d, c]) => `<path class="col${sfondo} ${c}" style="stroke:${v.tinta}" d="${d}"/>`).join('');
+    // il bordo del colore dello sfondo «scavalca» le linee incrociate
+    sopra += v.in.map(d => `<path class="alone" d="${d}"/><path class="forte" style="stroke:${v.tinta}" d="${d}"/>`).join('');
+    v.chi.forEach(k => RAMO_NODI.set(k, v.tinta));
+  }
+  return `<g class="linee colorate">${sotto}${sopra}</g>`;
 }
 
 let VISIBILI = new Set(), LAYOUT = null;
@@ -297,23 +376,27 @@ function viewAlbero(modo) {
   else { const grafo = costruisciGrafo(modo); l = Object.assign({ grafo }, disponi(grafo)); }
   const { nodi, fam } = l.grafo;
   VISIBILI = new Set([...nodi.values()].filter(n => n.pid).map(n => n.pid));
-  const corpo = linee(fam, l.pos, modo === 'antenati')
+  const corpo = linee(fam, l.pos, modo === 'antenati', nodi)
     + l.titoli.map(t => `<text class="ramo" x="${t.x}" y="${t.y}">${esc(t.t)}</text>`).join('')
     + [...nodi.values()].map(n => scheda(n, l.pos.get(n.key))).join('');
   const xs = [...l.pos.values()].map(p => p.x), ys = [...l.pos.values()].map(p => p.y);
-  const sel = [...nodi.values()].find(n => n.pid === FOCUS);
+  const sel = deselezionato() ? null : [...nodi.values()].find(n => n.pid === FOCUS);
   LAYOUT = { x0: Math.min(...xs) - 40, y0: Math.min(...ys) - 50, x1: Math.max(...xs) + CW + 40, y1: Math.max(...ys) + CH + 40, sel: sel && l.pos.get(sel.key) };
   const titolo = { nuclei: 'Nuclei familiari di ', antenati: 'Antenati di ', discendenti: 'Discendenti di ', tutto: 'Albero completo, centro: ' }[modo];
   return `<div class="card">
-    <div class="panelhead"><div><h2>${titolo}${esc(fullName(P(CENTRO)))}</h2>
-      <div class="hint">${VISIBILI.size} persone di ${Object.keys(DB.people).length}. Clic: seleziona. Doppio clic o ⋯: centra. Casella tratteggiata: inserisce chi manca.</div></div>
+    <div class="panelhead"><div><h2>${deselezionato() && modo === 'tutto' ? 'Albero completo' : titolo + esc(fullName(P(CENTRO)))}</h2>
+      ${deselezionato() ? '<div class="scelto nessuno">Nessuna persona selezionata: clicca una casella</div>' : `<div class="scelto">Hai selezionato: <b>${esc(fullName(P(FOCUS)))}</b></div>`}
+      ${OPZ.colori && !deselezionato() ? '<div class="hint ramo-leg"><b>Linee spesse colorate</b>: da chi discende e chi discende dalla persona selezionata</div>' : ''}
+      <div class="hint">${VISIBILI.size} persone di ${Object.keys(DB.people).length} · <span class="leg piena"></span> persona · <span class="leg vuota"></span> <b>casella vuota</b> da compilare · <b>doppio clic</b>: apre i rami · <b>tasto destro</b>: cambia parentela</div></div>
       <div class="opz">
         <label>Caselle vuote <select id="ob"><option value="diretti">antenati diretti</option><option value="tutti">tutti</option><option value="no">nascoste</option></select></label>
+        <label class="chk2"><input type="checkbox" id="oc"${OPZ.colori ? ' checked' : ''}> Colora i rami</label>
         <label>Generazioni <select id="og">${[2, 3, 4, 5, 6, 8, 12, 40].map(n => `<option value="${n}">${n === 40 ? 'tutte' : n}</option>`).join('')}</select></label>
+        ${deselezionato() ? '' : '<button class="btn" data-act="desel" title="Esc">✕ Deseleziona</button>'}
         <button class="btn" data-act="casa">★ Torna alla persona principale</button>
         <button class="btn" data-act="svg">Salva immagine</button>
       </div></div>
-    <div class="stage" style="margin-top:8px"><svg id="alb" class="alb" preserveAspectRatio="xMidYMid meet">${corpo}</svg>
+    <div class="stage" style="margin-top:8px">${modo !== 'tutto' && VISIBILI.size <= 2 && Object.keys(DB.people).length > VISIBILI.size ? `<div class="soli"><b>Questo ramo ha ${VISIBILI.size === 1 ? 'una sola persona' : 'solo 2 persone'}.</b> Le caselle tratteggiate sono <b>vuote</b>: servono a inserire i parenti. <button class="btn" data-act="desel">Vedi l'albero completo</button></div>` : ''}<svg id="alb" class="alb" preserveAspectRatio="xMidYMid meet">${corpo}</svg>
       <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Vedi tutto</button></div></div>
   </div>`;
 }
@@ -333,8 +416,9 @@ function afterAlbero(modo) {
   const pz = panZoom(svg, VB.slice(), v => { VB = v.slice(); });
   $('.zoom').addEventListener('click', e => { const z = e.target.dataset.z; if (z === 'reset') pz.set(tutto); else if (z) pz[z](); });
   $('#ob').value = OPZ.buchi; $('#og').value = OPZ.generazioni;
-  $('#ob').addEventListener('change', e => { OPZ.buchi = e.target.value; render(); });
-  $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; VB = null; render(); });
+  $('#ob').addEventListener('change', e => { OPZ.buchi = e.target.value; salvaOpzioni(); render(); });
+  $('#oc').addEventListener('change', e => { OPZ.colori = e.target.checked; salvaOpzioni(); render(); });
+  $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; salvaOpzioni(); VB = null; render(); });
   svg.addEventListener('click', e => {
     const az = e.target.closest('[data-az]');
     if (az) { az.dataset.az === 'aggiungi' ? dlgAggiungi(FOCUS) : dlgPersona(FOCUS); return; }
@@ -353,7 +437,7 @@ function afterAlbero(modo) {
   });
   svg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-p],[data-ghost]')) e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
 }
-function centra(id) { CENTRO = id; FOCUS = id; VB = null; ULTIMA_CHIAVE = ''; render(); }
+function centra(id) { DESEL = null; CENTRO = id; FOCUS = id; VB = null; ULTIMA_CHIAVE = ''; render(); }
 
 /** esporta il disegno come file SVG autonomo */
 function salvaSvg() {

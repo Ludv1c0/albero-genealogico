@@ -217,20 +217,174 @@ th.ord{cursor:pointer}tr.riga{cursor:pointer}tr.riga:hover{background:var(--bg)}
 .linkino{border:0;background:none;padding:0;font-size:12px;text-decoration:underline;color:var(--mute)}
 .avvisoauto{padding:5px 20px;font-size:12.5px;color:var(--mute);background:var(--panel)}
 
+/* ---------------------------------------------------------------- impaginazione
+   Su schermo normale tutto sta nella finestra: intestazione compatta, l'albero riempie lo spazio
+   rimasto, pagina e scheda persona scorrono ciascuna per conto suo. Niente zoom del browser. */
+a{color:var(--m)}
+.layout.senza{grid-template-columns:minmax(0,1fr)}
+.layout.senza #side{display:none}
+.desel{margin-left:auto}
+.top{gap:8px 12px;padding:8px 14px}
+.top .btn{padding:5px 11px;font-size:14px}
+.brand b{font-size:18px}.brand span{font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.search{flex:1 1 170px}.search input{padding:6px 12px}
+#principale{max-width:200px}
+.tools{gap:6px}
+.stats{gap:10px;font-size:12px}.stats b{font-size:14px}
+@media (max-width:1400px){.stats{display:none}}
+.avvisoauto{padding:3px 14px;font-size:12px;border-bottom:1px solid var(--line)}
+nav.tabs{flex-wrap:wrap;overflow:visible;padding:2px 10px 0;gap:0}
+nav.tabs button{padding:6px 10px;font-size:14.5px}
+.banner{margin:8px 14px 0;padding:6px 12px}
+.layout{padding:10px 14px;gap:12px}
+h2{font-size:18px}
+.panelhead{padding:10px 14px 0}
+.hint{font-size:12px}
+.opz .btn{padding:4px 10px}
+.person{padding:14px}.person h2{font-size:21px}.person .row2{margin:8px 0}.person .btn{padding:5px 11px;font-size:14px}
+@media (max-height:760px){.panelhead .hint{display:none}}
+@media (min-width:981px) and (min-height:480px){
+  .app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(264px,24vw,340px);grid-template-rows:minmax(0,1fr)}
+  .layout.senza{grid-template-columns:minmax(0,1fr)}
+  .main,#side{min-height:0;overflow:auto}
+  .main.albero{display:flex;flex-direction:column}
+  .main.albero>.card{flex:1;min-height:360px;display:flex;flex-direction:column}
+  .main.albero>.card>.stage{flex:1;min-height:240px}
+  .main.albero>.card>.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+}
+@media (min-width:981px) and (min-height:480px) and (max-height:600px){
+  .avvisoauto{display:none}
+  .main.albero>.card{min-height:280px}.main.albero>.card>.stage{min-height:180px}
+}
+/* la bolla dell'assistente non deve coprire comandi */
+#side{padding-bottom:70px}
+.zoom{z-index:1}
+.layout.senza .zoom{right:70px}
+@media (max-width:980px){.zoom{right:70px}#side{padding-bottom:80px}}
+.foglio{display:none}
+/* ---------------------------------------------------------------- telefono (in piedi o coricato) */
+@media (max-width:700px), (pointer:coarse) and (max-height:500px){
+  .app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;padding:6px 10px}
+  .brand span,.stats,.stato:empty{display:none}
+  .brand b{font-size:14px;max-width:92px;white-space:normal;line-height:1.1}
+  .search{max-width:none}.search input{font-size:16px}
+  #principale{display:none}
+  .tools{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0}
+  .tools .btn,.stato{flex:none;white-space:nowrap}
+  .top .btn{padding:8px 12px}
+  nav.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 6px}
+  nav.tabs button{padding:9px 10px}
+  .avvisoauto{font-size:11px;padding:2px 10px}
+  .banner{margin:6px 8px 0;font-size:13px}
+  .layout,.layout.senza{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px;gap:0}
+  .main{flex:1;min-height:0;overflow:auto;padding-bottom:58px}
+  .main.albero{display:flex;flex-direction:column}
+  .layout.senza .main{padding-bottom:0}
+  .main.albero>.card{flex:1;min-height:260px;display:flex;flex-direction:column}
+  .main.albero>.card>.stage{flex:1;min-height:180px}
+  .main.albero>.card>.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+  .panelhead{padding:8px 10px 0;gap:6px}.panelhead h2{font-size:15px;margin:0}.panelhead .hint{display:none}
+  .opz{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0;width:100%}
+  .opz>*{flex:none;white-space:nowrap}
+  .zoom button{padding:10px 14px}.zoom,.layout.senza .zoom{right:64px;bottom:8px}
+  /* la scheda persona sale dal basso */
+  #side{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:0;max-height:52px;overflow:hidden}
+  #side.aperta{max-height:75dvh;overflow:auto}
+  .layout.senza #side{display:none}
+  .person{border-radius:16px 16px 0 0;padding:0 14px 16px}
+  .foglio{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;gap:10px;width:calc(100% + 28px);margin:0 -14px 8px;height:51px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel);text-align:left;font-weight:700}
+  .foglio span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.foglio b{flex:none;color:var(--gold)}
+  .person h2{display:none}
+  .bolla{width:46px;height:46px;right:10px;bottom:62px;font-size:20px}
+  .layout.senza~* .bolla{bottom:62px}
+  #aip{right:0;bottom:0;width:100vw;height:85dvh;border-radius:18px 18px 0 0}
+  #dlg{padding:0}#dlg .box{width:100%;min-height:100%;border-radius:0}
+  .db input,.db select,.db textarea,.filtri input,.filtri select,#aif textarea,.aib.form input{font-size:16px}
+  .scroll{max-height:none}
+  .stella .rel{min-height:44px}
+}
+/* apertura: i due modi ben distinti */
+.modo{margin:14px 18px;padding:16px;border:2px solid var(--gold);border-radius:16px;text-align:center}
+.modo h3,.drop-zone h3{margin:0 0 8px;font-size:16px}
+.modo p{margin:0 0 12px;font-size:14px}
+.start .drop-zone{margin:14px 18px}
+.avvisoauto.grave{background:#b3261e;color:#fff;font-size:14px;display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px}
+.avvisoauto.grave .btn{color:var(--ink)}
+/* telefono coricato: meno cornice, più albero */
+@media (pointer:coarse) and (max-height:500px){
+  .top{grid-template-columns:minmax(110px,180px) minmax(0,1fr);padding:3px 8px}
+  .brand{display:none}.tools{grid-column:auto}
+  .search input{padding:4px 10px}.top .btn{padding:4px 10px}
+  .avvisoauto:not(.grave){display:none}
+  nav.tabs button{padding:5px 9px}
+  .panelhead{padding:4px 8px 0}.panelhead>div:first-child{display:none}
+  .opz select,.opz .btn{padding:2px 8px}
+  #side{max-height:45px}.foglio{height:44px}.main{padding-bottom:48px}
+  .main.albero>.card{min-height:0}.main.albero>.card>.stage{min-height:150px}
+  .bolla{width:40px;height:40px;bottom:52px;right:8px;font-size:18px}
+}
+/* chi è selezionato */
+.alb .card-p.sel .bg{fill:color-mix(in srgb,var(--gold) 36%,var(--panel));stroke-width:4;filter:drop-shadow(0 0 7px var(--gold))}
+.alb .card-p.sel .an{fill:var(--ink)}
+.alb .etichetta rect{fill:var(--gold)}
+.alb .etichetta text{font-size:9.5px;font-weight:800;letter-spacing:.04em;text-anchor:middle;fill:var(--gold-ink)}
+.scelto{display:inline-block;margin-top:4px;padding:3px 11px;border-radius:999px;background:color-mix(in srgb,var(--gold) 28%,var(--panel));border:2px solid var(--gold);font-size:14px}
+.scelto.nessuno{background:none;border:1px dashed var(--line);color:var(--mute)}
+.hai{font:800 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.leg{display:inline-block;width:16px;height:10px;border-radius:3px;border:2px solid var(--mute);vertical-align:-1px}
+.leg.vuota{border-style:dashed}
+.soli{position:absolute;left:10px;right:10px;top:8px;z-index:1;padding:8px 12px;border:2px dashed var(--line);border-radius:12px;font-size:14px;background:var(--panel)}
+.soli .btn{padding:3px 10px;margin-left:6px}
+.foglio small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+/* menu col tasto destro */
+.alb,.stage{-webkit-touch-callout:none;user-select:none}
+.alb .card-p.bersaglio .bg{stroke:var(--gold)!important;stroke-width:3;stroke-dasharray:3 3}
+#ctx{position:fixed;z-index:120;min-width:260px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px}
+#ctx .ctx-nome{padding:7px 10px;font-weight:800;border-bottom:1px solid var(--line)}
+#ctx h4{margin:8px 10px 2px;font:700 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+#ctx button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px}
+#ctx button:hover,#ctx button:focus-visible{background:var(--bg)}
+@media (pointer:coarse){#ctx button{padding:11px 10px}}
+@media (max-width:700px), (pointer:coarse) and (max-height:500px){
+  .hai,.scelto{display:none}     /* su telefono lo dice la barra in basso */
+}
+.aib.form select{width:100%}
+.aiuto{border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:13.5px;background:var(--bg)}
+.aiuto ol{margin:6px 0 0;padding-left:18px}.aiuto a{font-weight:700}
+/* rami colorati negli alberi */
+.alb .linee.colorate path.col{stroke-width:1.8;opacity:.9}
+.alb .linee.colorate path.col.tenue{stroke-width:1.4;opacity:.38}
+.alb .linee path.forte{stroke-width:3.8;opacity:1;fill:none;stroke-linejoin:round}
+.alb .linee path.alone{stroke:var(--bg);stroke-width:8;opacity:1;fill:none}
+.alb .alone-ramo{fill:none;stroke-width:3.5}
+.alb .card-p.fuoriramo{opacity:.55}
+.alb .card-p.fuoriramo:hover{opacity:1}
+.chk2{display:flex;align-items:center;gap:5px}
+
 </style>
 </head>
 <body>
 <div class="start" id="start">
   <div class="card">
     <h2 style="font-size:28px">Albero genealogico</h2>
-    <p class="lead">Carica il tuo database Gramps per cominciare. Il file resta su questo computer.</p>
+    <p class="lead">Carica il tuo database Gramps per cominciare. <b>I dati restano su questo computer.</b></p>
+    <div class="modo" id="modoauto" hidden>
+      <h3>① Apri e <b>salva da solo</b> nel file</h3>
+      <p><b>Il file che scegli viene sovrascritto a ogni modifica.</b> Prima ti scarico una <b>copia dell'originale</b>. Funziona solo <b>scegliendolo da questo pulsante</b> (non trascinandolo), in <b>Chrome o Edge</b>.</p>
+      <button class="btn primary" id="apriauto">Scegli il file e salva automaticamente</button>
+    </div>
     <div class="drop-zone" id="dz">
-      <p style="margin:0 0 12px">Trascina qui un file <b>.gramps</b> o <b>.gpkg</b>, oppure</p>
-      <label class="btn primary" style="display:inline-block;cursor:pointer">Scegli il file<input id="file" type="file" accept=".gramps,.gpkg,.xml,.gz" hidden></label>
+      <h3 id="titolo2">② Apri <b>senza toccare</b> il file</h3>
+      <p style="margin:0 0 12px"><b>Il tuo file non viene modificato</b>: per conservare le modifiche devi premere <b>Scarica</b>. Trascina qui un file <b>.gramps</b> o <b>.gpkg</b>, oppure</p>
+      <label class="btn primary" style="display:inline-block;cursor:pointer">Apri senza salvare nel file<input id="file" type="file" accept=".gramps,.gpkg,.xml,.gz" hidden></label>
       <p class="note" style="margin:12px 0 0">In Gramps: Albero genealogico → Esporta → «Gramps XML».</p>
     </div>
+    <p class="note" id="noauto" hidden><b>Questo browser non può salvare da solo nel tuo file.</b> Per farlo usa <b>Chrome o Edge su computer</b>.</p>
     <button class="btn" id="nuovo">Inizia un albero vuoto</button>
     <button class="btn" id="tema0"></button>
+    <button class="btn" id="guida0">? Guida</button>
     <p class="note">Software realizzato per solo scopo personale, senza alcuna garanzia. Nessuna responsabilità su funzionamento e uso, sui dati e sul loro utilizzo, né su eventuali danni arrecati. Vietato l'uso a scopo di lucro. Licenza <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p>
     <p class="errore" id="startmsg"></p>
     <div id="riprendi" hidden></div>
@@ -249,6 +403,7 @@ th.ord{cursor:pointer}tr.riga{cursor:pointer}tr.riga:hover{background:var(--bg)}
       <button class="btn primary" id="scarica" title="Ctrl/Cmd+S">⬇ Scarica</button>
       <button class="btn" id="auto"></button>
       <button class="btn" id="tema"></button>
+      <button class="btn" id="guida" title="Come si usa">? Guida</button>
       <button class="btn" id="chiudi">Chiudi</button>
     </div>
   </header>
@@ -1204,8 +1359,20 @@ function panZoom(svg, vb0, cambiata) {
   }
   const pt = (e) => { const r = svg.getBoundingClientRect(); return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]]; };
   svg.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pt(e); zoom(e.deltaY < 0 ? .85 : 1.18, x, y); }, { passive: false });
-  let drag = null, moved = false;
-  svg.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
+  let drag = null, moved = false, pizzico = 0;
+  const dita = new Map();
+  const distanza = () => { const [a, b] = [...dita.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+  const lascia = e => { dita.delete(e.pointerId); if (dita.size < 2) pizzico = 0; };
+  svg.addEventListener('pointerdown', e => { dita.set(e.pointerId, e); if (dita.size === 2) { pizzico = distanza(); drag = null; moved = true; } });
+  svg.addEventListener('pointermove', e => {
+    if (!dita.has(e.pointerId)) return;
+    dita.set(e.pointerId, e);
+    if (dita.size !== 2 || !pizzico) return;
+    const d = distanza(), [a, b] = [...dita.values()];
+    if (d > 0) { const [x, y] = pt({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }); zoom(pizzico / d, x, y); pizzico = d; }
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => svg.addEventListener(n, lascia));
+  svg.addEventListener('pointerdown', e => { if (dita.size > 1 || e.button > 0) return; drag = { x: e.clientX, y: e.clientY, vb: vb.slice() }; moved = false; });
   svg.addEventListener('pointermove', e => {
     if (!drag) return;
     const r = svg.getBoundingClientRect(), dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -1499,7 +1666,18 @@ function viewStory() {
    Le caselle tratteggiate sono "buchi": cliccandole si inserisce il parente mancante.
    ==================================================================================== */
 const CW = 156, CH = 60, GAPX = 18, GAPP = 14, GAPY = 74;
-const OPZ = { buchi: 'diretti', generazioni: 6 };     // buchi: diretti | tutti | no
+const OPZ = { buchi: 'diretti', generazioni: 6, colori: true };     // buchi: diretti | tutti | no
+// preferenze di visualizzazione ricordate nel browser (nessun dato dell'albero)
+function leggiOpzioni() {
+  try {
+    const o = JSON.parse(localStorage.getItem('albero-opzioni') || '{}');
+    if (['diretti', 'tutti', 'no'].includes(o.buchi)) OPZ.buchi = o.buchi;
+    if ([2, 3, 4, 5, 6, 8, 12, 40].includes(o.generazioni)) OPZ.generazioni = o.generazioni;
+    if (typeof o.colori === 'boolean') OPZ.colori = o.colori;
+  } catch (e) { /* preferenze non disponibili */ }
+}
+function salvaOpzioni() { try { localStorage.setItem('albero-opzioni', JSON.stringify(OPZ)); } catch (e) {} }
+leggiOpzioni();
 let CENTRO = null, VB = null, ULTIMA_CHIAVE = '';
 
 // ---------------------------------------------------------------- insiemi di persone
@@ -1731,14 +1909,17 @@ function scheda(nodo, p) {
   if (nodo.ghost) {
     const et = nodo.ghost.slot === 'father' ? 'padre' : 'madre';
     return `<g class="ghost" data-ghost="${esc(JSON.stringify(nodo.ghost))}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="Aggiungi ${et} di ${esc(fullName(P(nodo.ghost.cid)))}">
-      <rect width="${CW}" height="${CH}" rx="9"/><text x="${CW / 2}" y="${CH / 2 - 2}" class="piu">+</text><text x="${CW / 2}" y="${CH - 11}" class="gt">${et}</text></g>`;
+      <rect width="${CW}" height="${CH}" rx="9"/><text x="${CW / 2}" y="${CH / 2 - 2}" class="piu">+</text><text x="${CW / 2}" y="${CH - 11}" class="gt">vuota · inserisci ${et}</text></g>`;
   }
-  const h = P(nodo.pid), sel = nodo.pid === FOCUS;
+  const h = P(nodo.pid), sel = nodo.pid === FOCUS && !deselezionato();
   const col = h.g === 'M' ? 'var(--m)' : h.g === 'F' ? 'var(--f)' : 'var(--u)';
   const nascosti = [...parentsOf(h.id), ...childrenOf(h.id), ...spousesOf(h.id), ...siblingsOf(h.id)].filter(r => !VISIBILI.has(r)).length;
-  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
+  const tinta = RAMO_NODI.get(nodo.key), attenua = OPZ.colori && !deselezionato() && !sel && !tinta;
+  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}${tinta ? ' inramo' : ''}${attenua ? ' fuoriramo' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
+    ${tinta && !sel ? `<rect class="alone-ramo" x="-4" y="-4" width="${CW + 8}" height="${CH + 8}" rx="12" style="stroke:${tinta}"/>` : ''}
     <rect class="bg" width="${CW}" height="${CH}" rx="9" style="stroke:${col}"/>
     <rect x="6" y="8" width="5" height="${CH - 16}" rx="2.5" fill="${col}"/>
+    ${sel ? `<g class="etichetta" transform="translate(8,-9)"><rect width="96" height="15" rx="7.5"/><text x="48" y="11">✔ SELEZIONATO</text></g>` : ''}
     <text x="18" y="20" class="nm">${esc(taglia(h.vuota ? 'Sconosciuto/a' : (h.n || '?'), 20))}</text>
     <text x="18" y="36" class="nm">${esc(taglia(h.s || '', 20))}</text>
     <text x="18" y="51" class="an">${esc(taglia(anni(h), 24))}</text>
@@ -1753,33 +1934,98 @@ const anni = p => {
   return a && m ? `${c}${a} – ${m}` : a ? `${c}n. ${a}${p.d ? ' †' : ''}` : m ? '† ' + m : p.d ? '†' : '';
 };
 
-function linee(fam, pos, orizz) {
-  let s = '', k = 0;
+// ---------------------------------------------------------------- linee e rami colorati
+// colori leggibili su fondo chiaro e scuro (l'oro resta riservato alla persona selezionata)
+const TINTE = ['#e4572e', '#2f7ff0', '#2ea44f', '#b04ad8', '#0fa3b1', '#d6336c', '#8c8a00', '#7a5cff'];
+let ULTIMI_COLORI = [], RAMO_NODI = new Map();
+
+/** due collegamenti che si toccano o si incrociano non devono avere lo stesso colore */
+function assegnaTinte(voci) {
+  const messe = [];
+  for (const v of voci) {
+    const vicine = messe.filter(m => m.box[0] <= v.box[2] + 8 && v.box[0] <= m.box[2] + 8 && m.box[1] <= v.box[3] + 8 && v.box[1] <= m.box[3] + 8);
+    const usi = TINTE.map((t, i) => ({ t, n: vicine.filter(m => m.tinta === t).length, i }));
+    const parti = messe.length % TINTE.length;
+    usi.sort((a, b) => a.n - b.n || ((a.i - parti + TINTE.length) % TINTE.length) - ((b.i - parti + TINTE.length) % TINTE.length));
+    v.tinta = usi[0].t;
+    messe.push(v);
+  }
+  return messe;
+}
+/** disegna i collegamenti; con i colori: una tinta per famiglia, e in evidenza la discendenza del selezionato */
+function linee(fam, pos, orizz, nodi) {
+  const colora = OPZ.colori, scelto = colora && !deselezionato() ? FOCUS : null;
+  const avi = scelto ? antenatiSet(scelto, 60) : new Set(), prole = scelto ? discendenti(new Set([scelto])) : new Set();
+  const pid = k => nodi.get(k) && nodi.get(k).pid;
+  const corsie = [];                                 // tratti orizzontali gia' occupati
+  const voci = [];
   for (const f of fam) {
     const P_ = f.par.map(x => pos.get(x)), C = f.ch.map(x => pos.get(x));
     if (orizz) {
       const c = C[0], cx = c.x + CW, cy = c.y + CH / 2, mx = cx + 23;
-      P_.forEach(p => { s += `<path d="M${cx},${cy}H${mx}V${p.y + CH / 2}H${p.x}"/>`; });
+      f.par.forEach((k, i) => {
+        const p = P_[i], d = `M${cx},${cy}H${mx}V${p.y + CH / 2}H${p.x}`;
+        const figlio = pid(f.ch[0]), gen = pid(k);
+        voci.push({ base: [[d, '']], in: figlio && gen && ((avi.has(figlio) && avi.has(gen)) || (prole.has(figlio) && prole.has(gen))) ? [d] : [], chi: [k, ...f.ch], box: [cx, Math.min(cy, p.y + CH / 2), p.x, Math.max(cy, p.y + CH / 2)] });
+      });
       continue;
     }
-    const sfalsa = ((k++ % 5) - 2) * 6;
-    let ux = null, uy = null;
+    const base = [];
+    let ux = null, uy = null, unione = null;
     if (P_.length) {
       const ord = P_.slice().sort((a, b) => a.x - b.x);
       if (ord.length === 2) {
         const [a, b] = ord;
-        if (Math.abs(b.x - a.x - CW - GAPP) < 2 && a.y === b.y) { ux = a.x + CW + GAPP / 2; uy = a.y + CH / 2; s += `<path class="${f.fuori ? 'tr' : ''}" d="M${a.x + CW},${uy}H${b.x}"/>`; }
-        else { uy = Math.max(a.y, b.y) + CH + 12 + sfalsa / 2; ux = (a.x + b.x + CW) / 2; s += `<path class="${f.fuori ? 'tr' : ''}" d="M${a.x + CW / 2},${a.y + CH}V${uy}H${b.x + CW / 2}V${b.y + CH}"/>`; }
+        if (Math.abs(b.x - a.x - CW - GAPP) < 2 && a.y === b.y) { ux = a.x + CW + GAPP / 2; uy = a.y + CH / 2; unione = `M${a.x + CW},${uy}H${b.x}`; base.push([unione, f.fuori ? 'tr' : '']); }
+        else { uy = Math.max(a.y, b.y) + CH + 12; ux = (a.x + b.x + CW) / 2; unione = `M${a.x + CW / 2},${a.y + CH}V${uy}H${b.x + CW / 2}V${b.y + CH}`; base.push([unione, f.fuori ? 'tr' : '']); }
       } else { ux = ord[0].x + CW / 2; uy = ord[0].y + CH; }
     }
-    if (!C.length) continue;
-    const yb = (P_.length ? Math.max(...P_.map(p => p.y)) + CH + GAPY / 2 : Math.min(...C.map(c => c.y)) - 24) + sfalsa;
+    let yb = null;
     const xs = C.map(c => c.x + CW / 2); if (ux != null) xs.push(ux);
-    if (ux != null) s += `<path d="M${ux},${uy}V${yb}"/>`;
-    s += `<path d="M${Math.min(...xs)},${yb}H${Math.max(...xs)}"/>`;
-    C.forEach((c, i) => { s += `<path class="${f.nonBio && f.nonBio.has(f.ch[i]) ? 'tr' : ''}" d="M${c.x + CW / 2},${yb}V${c.y}"/>`; });
+    if (C.length) {
+      // ogni famiglia ha la sua «corsia»: due barre sovrapposte non finiscono una sull'altra
+      const y0 = P_.length ? Math.max(...P_.map(p => p.y)) + CH + GAPY / 2 : Math.min(...C.map(c => c.y)) - 24;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
+      for (const salto of [0, -8, 8, -16, 16, -24, 24]) {
+        yb = y0 + salto;
+        if (!corsie.some(l => Math.abs(l.y - yb) < 6 && l.x0 <= x1 + 6 && x0 <= l.x1 + 6)) break;
+      }
+      corsie.push({ y: yb, x0, x1 });
+      if (ux != null) base.push([`M${ux},${uy}V${yb}`, '']);
+      base.push([`M${x0},${yb}H${x1}`, '']);
+      C.forEach((c, i) => base.push([`M${c.x + CW / 2},${yb}V${c.y}`, f.nonBio && f.nonBio.has(f.ch[i]) ? 'tr' : '']));
+    }
+    // in evidenza: solo il percorso dai genitori ai figli che stanno nella linea del selezionato
+    const dentro = [], chi = [];
+    if (scelto) {
+      f.ch.forEach((k, i) => {
+        const c = C[i], figlio = pid(k);
+        const su = figlio && avi.has(figlio), giu = figlio && figlio !== scelto && prole.has(figlio);
+        const genitori = f.par.filter(g => pid(g) && (su ? avi.has(pid(g)) : giu && prole.has(pid(g))));
+        if (!genitori.length) return;
+        if (ux != null) dentro.push(`M${ux},${uy}V${yb}H${c.x + CW / 2}V${c.y}`); else dentro.push(`M${c.x + CW / 2},${yb}V${c.y}`);
+        if (unione) dentro.push(unione);
+        chi.push(k, ...genitori);
+      });
+    }
+    if (!base.length) continue;
+    const ys = [...P_.map(p => p.y + CH / 2), ...C.map(c => c.y)]; if (yb != null) ys.push(yb);
+    voci.push({ base, in: dentro, chi, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
   }
-  return `<g class="linee">${s}</g>`;
+  RAMO_NODI = new Map();
+  if (!colora) { ULTIMI_COLORI = []; return `<g class="linee">${voci.map(v => v.base.map(([d, c]) => `<path class="${c}" d="${d}"/>`).join('')).join('')}</g>`; }
+  // prima si colorano le linee in evidenza, cosi' tra loro sono sempre ben distinte
+  assegnaTinte(voci.filter(v => v.in.length).concat(voci.filter(v => !v.in.length)));
+  ULTIMI_COLORI = voci.map(v => ({ box: v.box, tinta: v.tinta, evidenza: !!v.in.length }));
+  let sotto = '', sopra = '';
+  for (const v of voci) {
+    const sfondo = scelto ? ' tenue' : '';
+    sotto += v.base.map(([d, c]) => `<path class="col${sfondo} ${c}" style="stroke:${v.tinta}" d="${d}"/>`).join('');
+    // il bordo del colore dello sfondo «scavalca» le linee incrociate
+    sopra += v.in.map(d => `<path class="alone" d="${d}"/><path class="forte" style="stroke:${v.tinta}" d="${d}"/>`).join('');
+    v.chi.forEach(k => RAMO_NODI.set(k, v.tinta));
+  }
+  return `<g class="linee colorate">${sotto}${sopra}</g>`;
 }
 
 let VISIBILI = new Set(), LAYOUT = null;
@@ -1790,23 +2036,27 @@ function viewAlbero(modo) {
   else { const grafo = costruisciGrafo(modo); l = Object.assign({ grafo }, disponi(grafo)); }
   const { nodi, fam } = l.grafo;
   VISIBILI = new Set([...nodi.values()].filter(n => n.pid).map(n => n.pid));
-  const corpo = linee(fam, l.pos, modo === 'antenati')
+  const corpo = linee(fam, l.pos, modo === 'antenati', nodi)
     + l.titoli.map(t => `<text class="ramo" x="${t.x}" y="${t.y}">${esc(t.t)}</text>`).join('')
     + [...nodi.values()].map(n => scheda(n, l.pos.get(n.key))).join('');
   const xs = [...l.pos.values()].map(p => p.x), ys = [...l.pos.values()].map(p => p.y);
-  const sel = [...nodi.values()].find(n => n.pid === FOCUS);
+  const sel = deselezionato() ? null : [...nodi.values()].find(n => n.pid === FOCUS);
   LAYOUT = { x0: Math.min(...xs) - 40, y0: Math.min(...ys) - 50, x1: Math.max(...xs) + CW + 40, y1: Math.max(...ys) + CH + 40, sel: sel && l.pos.get(sel.key) };
   const titolo = { nuclei: 'Nuclei familiari di ', antenati: 'Antenati di ', discendenti: 'Discendenti di ', tutto: 'Albero completo, centro: ' }[modo];
   return `<div class="card">
-    <div class="panelhead"><div><h2>${titolo}${esc(fullName(P(CENTRO)))}</h2>
-      <div class="hint">${VISIBILI.size} persone di ${Object.keys(DB.people).length}. Clic: seleziona. Doppio clic o ⋯: centra. Casella tratteggiata: inserisce chi manca.</div></div>
+    <div class="panelhead"><div><h2>${deselezionato() && modo === 'tutto' ? 'Albero completo' : titolo + esc(fullName(P(CENTRO)))}</h2>
+      ${deselezionato() ? '<div class="scelto nessuno">Nessuna persona selezionata: clicca una casella</div>' : `<div class="scelto">Hai selezionato: <b>${esc(fullName(P(FOCUS)))}</b></div>`}
+      ${OPZ.colori && !deselezionato() ? '<div class="hint ramo-leg"><b>Linee spesse colorate</b>: da chi discende e chi discende dalla persona selezionata</div>' : ''}
+      <div class="hint">${VISIBILI.size} persone di ${Object.keys(DB.people).length} · <span class="leg piena"></span> persona · <span class="leg vuota"></span> <b>casella vuota</b> da compilare · <b>doppio clic</b>: apre i rami · <b>tasto destro</b>: cambia parentela</div></div>
       <div class="opz">
         <label>Caselle vuote <select id="ob"><option value="diretti">antenati diretti</option><option value="tutti">tutti</option><option value="no">nascoste</option></select></label>
+        <label class="chk2"><input type="checkbox" id="oc"${OPZ.colori ? ' checked' : ''}> Colora i rami</label>
         <label>Generazioni <select id="og">${[2, 3, 4, 5, 6, 8, 12, 40].map(n => `<option value="${n}">${n === 40 ? 'tutte' : n}</option>`).join('')}</select></label>
+        ${deselezionato() ? '' : '<button class="btn" data-act="desel" title="Esc">✕ Deseleziona</button>'}
         <button class="btn" data-act="casa">★ Torna alla persona principale</button>
         <button class="btn" data-act="svg">Salva immagine</button>
       </div></div>
-    <div class="stage" style="margin-top:8px"><svg id="alb" class="alb" preserveAspectRatio="xMidYMid meet">${corpo}</svg>
+    <div class="stage" style="margin-top:8px">${modo !== 'tutto' && VISIBILI.size <= 2 && Object.keys(DB.people).length > VISIBILI.size ? `<div class="soli"><b>Questo ramo ha ${VISIBILI.size === 1 ? 'una sola persona' : 'solo 2 persone'}.</b> Le caselle tratteggiate sono <b>vuote</b>: servono a inserire i parenti. <button class="btn" data-act="desel">Vedi l'albero completo</button></div>` : ''}<svg id="alb" class="alb" preserveAspectRatio="xMidYMid meet">${corpo}</svg>
       <div class="zoom"><button data-z="in" aria-label="Ingrandisci">+</button><button data-z="out" aria-label="Riduci">−</button><button data-z="reset">Vedi tutto</button></div></div>
   </div>`;
 }
@@ -1826,8 +2076,9 @@ function afterAlbero(modo) {
   const pz = panZoom(svg, VB.slice(), v => { VB = v.slice(); });
   $('.zoom').addEventListener('click', e => { const z = e.target.dataset.z; if (z === 'reset') pz.set(tutto); else if (z) pz[z](); });
   $('#ob').value = OPZ.buchi; $('#og').value = OPZ.generazioni;
-  $('#ob').addEventListener('change', e => { OPZ.buchi = e.target.value; render(); });
-  $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; VB = null; render(); });
+  $('#ob').addEventListener('change', e => { OPZ.buchi = e.target.value; salvaOpzioni(); render(); });
+  $('#oc').addEventListener('change', e => { OPZ.colori = e.target.checked; salvaOpzioni(); render(); });
+  $('#og').addEventListener('change', e => { OPZ.generazioni = +e.target.value; salvaOpzioni(); VB = null; render(); });
   svg.addEventListener('click', e => {
     const az = e.target.closest('[data-az]');
     if (az) { az.dataset.az === 'aggiungi' ? dlgAggiungi(FOCUS) : dlgPersona(FOCUS); return; }
@@ -1846,7 +2097,7 @@ function afterAlbero(modo) {
   });
   svg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-p],[data-ghost]')) e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
 }
-function centra(id) { CENTRO = id; FOCUS = id; VB = null; ULTIMA_CHIAVE = ''; render(); }
+function centra(id) { DESEL = null; CENTRO = id; FOCUS = id; VB = null; ULTIMA_CHIAVE = ''; render(); }
 
 /** esporta il disegno come file SVG autonomo */
 function salvaSvg() {
@@ -1877,8 +2128,22 @@ function aggiorna() {
   stats(); render();
 }
 
+// deselezione: ricorda CHI era selezionato; se la selezione cambia in qualunque modo, torna il pannello
+let DESEL = null;
+let SCHEDA_APERTA = false;      // solo su telefono: la scheda sale dal basso
+function apriScheda(v) {
+  SCHEDA_APERTA = v;
+  $('#side').classList.toggle('aperta', v);
+  const b = document.querySelector('.foglio'); if (b) { b.setAttribute('aria-expanded', v); b.querySelector('b').textContent = v ? '▼ Chiudi' : '▲ Scheda'; }
+}
+const deselezionato = () => DESEL !== null && DESEL === FOCUS;
+function deseleziona() {
+  if (!DB || !Object.keys(DB.people).length) return;
+  DESEL = FOCUS; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'tutto'; render(); window.scrollTo({ top: 0 });
+}
 function render() {
   const main = $('#main');
+  if (!deselezionato()) DESEL = null;
   const vuoto = !DB || !Object.keys(DB.people).length;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === VIEW)));
   if (vuoto) {
@@ -1886,6 +2151,10 @@ function render() {
     $('#side').innerHTML = ''; return;
   }
   const albero = VISTE_ALBERO.includes(VIEW);
+  main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
+  $('.layout').classList.toggle('senza', deselezionato());
+  if (deselezionato()) SCHEDA_APERTA = false;
+  $('#side').classList.toggle('aperta', SCHEDA_APERTA);
   const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami }[VIEW];
   const scroll = main.querySelector('.scroll'), sc = scroll ? scroll.scrollTop : 0;
   main.innerHTML = v();
@@ -1900,7 +2169,7 @@ function render() {
 function setView(v) { VIEW = v; if (VISTE_ALBERO.includes(v)) { VB = null; ULTIMA_CHIAVE = ''; } render(); window.scrollTo({ top: 0 }); }
 function select(id) {
   if (!DB.people[id]) return;
-  FOCUS = id; CALC.b = id;
+  DESEL = null; FOCUS = id; CALC.b = id;
   if (VIEW === 'fan' || VIEW === 'rel') CENTRO = id;
   render();
 }
@@ -1925,7 +2194,7 @@ function stats() {
 // ---------------------------------------------------------------- pannello persona
 const ALTRO_TESTO = a => Object.entries(a).map(([k, v]) => v + ' ' + k).join(', ');
 function sidePanel() {
-  const p = P(FOCUS); if (!p) return '';
+  const p = P(FOCUS); if (!p || deselezionato()) return '';
   const rel = FOCUS === ME ? null : relate(ME, FOCUS);
   const relTxt = rel && rel.kind !== 'none' ? rel.label : '';
   const riga = (e, extra) => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))}${e.p ? ' · ' + esc(placeName(e.p)) : ''}${extra || ''}${e.desc ? `<small>${esc(e.desc)}</small>` : ''}</li>`;
@@ -1933,7 +2202,9 @@ function sidePanel() {
   const unioni = p.fs.map(fid => { const f = F(fid), o = f.f === FOCUS ? f.m : f.f; return f.evd.map(e => riga(e, o ? ' · con ' + esc(fullName(P(o))) : '')).join(''); }).join('');
   const gruppo = (t, ids) => ids.length ? `<div class="grp"><h3>${t}</h3><div class="chips">${ids.map(i => chip(i)).join('')}</div></div>` : '';
   return `<div class="card sec person" id="person">
-    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato'}${p.live ? ' · vivente' : ''}</span><span class="note">${p.id}</span></div>
+    <div class="hai">Hai selezionato</div>
+    <button class="foglio" data-act="foglio" aria-expanded="${SCHEDA_APERTA}"><span><small>Selezionato</small> ${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</span><b>${SCHEDA_APERTA ? '▼ Chiudi' : '▲ Scheda'}</b></button>
+    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato'}${p.live ? ' · vivente' : ''}</span><span class="note">${p.id}</span><button class="btn mini2 desel" data-act="desel" title="Deseleziona e mostra tutto l'albero (Esc)">✕ Deseleziona</button></div>
     <h2 style="margin-top:8px">${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</h2>
     ${p.nick || p.alt.length ? `<div class="sub">${p.nick ? 'detto «' + esc(p.nick) + '»' : ''}${p.alt.length ? ' anche ' + esc(p.alt.join(', ')) : ''}</div>` : ''}
     <div class="sub">${esc(lifeSpan(p)) || 'Date non indicate'}</div>
@@ -2144,7 +2415,8 @@ function dlgAggiungi(pid) {
   const b = (k, area, testo, sotto) => `<button class="rel ${PARENTI[k][1]}" style="grid-area:${area}" data-k="${k}"><b>${testo || PARENTI[k][0]}</b>${sotto ? `<small>${esc(sotto)}</small>` : ''}</button>`;
   const gen = (k, id, area) => id ? `<div class="rel gia ${PARENTI[k][1]}" style="grid-area:${area}">${esc(fullName(P(id)))}<small>${PARENTI[k][0]} già inserito/a</small></div>` : b(k, area, 'Aggiungi ' + PARENTI[k][0].toLowerCase());
   const sp = spousesOf(pid);
-  dlg('Aggiungi un parente di ' + fullName(p), `
+  dlg('Tutti i parenti di ' + fullName(p), `
+    <p class="note">I riquadri <b>tratteggiati e sbiaditi</b> sono già inseriti; gli altri si possono <b>aggiungere</b>.</p>
     <div class="stella">
       ${gen('padre', f && f.f, 'pa')}${gen('madre', f && f.m, 'ma')}
       ${b('fratello', 'fr', 'Aggiungi fratello')}${b('sorella', 'so', 'Aggiungi sorella')}
@@ -2255,12 +2527,13 @@ function dlgParente(pid, k, opz) {
 /** casella tratteggiata: genitore mancante */
 function dlgBuco(gh) {
   const et = gh.slot === 'father' ? 'Padre' : 'Madre', figlio = P(gh.cid);
-  dlg(`${et} di ${fullName(figlio)}`, `
+  dlg(`Casella vuota: inserisci ${gh.slot === 'father' ? 'il padre' : 'la madre'} di ${fullName(figlio)}`, `
     ${radio('modo', 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente']])}
     <div id="bn">${formNuova(gh.slot === 'father' ? 'M' : 'F', gh.slot === 'father' ? figlio.s : '')}</div><div id="be">${selettore('sel', 'Chi è')}</div>
-    <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
+    <div class="azioni"><button class="btn" id="tuttip">Un altro tipo di parente…</button><button class="btn primary" id="ok">Salva</button></div>`,
   d => {
     sceltaModo(d); montaForm(d); montaSelettore('sel');
+    $('#tuttip').onclick = () => dlgAggiungi(gh.cid);
     $('#ok').onclick = () => {
       const args = { figlio_id: gh.cid, ruolo: gh.slot, famiglia_id: gh.fid || '' };
       if (rad('modo') === 'n') args.nuova = datiNuova();
@@ -2689,6 +2962,26 @@ const AI = (function () {
 const K = 'albero-ai';
 let storia = [], occupato = false, giro = 0;
 
+// servizi compatibili OpenAI che accettano richieste dal browser; «chiavi» = dove si richiede la chiave
+const SERVIZI = [
+  { id: 'openrouter', nome: 'OpenRouter', url: 'https://openrouter.ai/api/v1', chiavi: 'https://openrouter.ai/settings/keys', modelli: 'https://openrouter.ai/models?supported_parameters=tools', es: 'fornitore/nome-del-modello' },
+  { id: 'openai', nome: 'OpenAI', url: 'https://api.openai.com/v1', chiavi: 'https://platform.openai.com/api-keys', modelli: 'https://platform.openai.com/docs/models', es: 'nome del modello OpenAI' },
+  { id: 'gemini', nome: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', chiavi: 'https://aistudio.google.com/apikey', modelli: 'https://ai.google.dev/gemini-api/docs/models', es: 'nome del modello Gemini' },
+  { id: 'claude', nome: 'Anthropic Claude', url: 'https://api.anthropic.com/v1', chiavi: 'https://platform.claude.com/settings/keys', modelli: 'https://platform.claude.com/docs/en/models/overview', es: 'nome del modello Claude' },
+  { id: 'mistral', nome: 'Mistral', url: 'https://api.mistral.ai/v1', chiavi: 'https://console.mistral.ai/api-keys', modelli: 'https://docs.mistral.ai/getting-started/models/', es: 'nome del modello Mistral' },
+  { id: 'ollama', nome: 'Ollama (sul tuo computer)', url: 'http://localhost:11434/v1', chiavi: '', modelli: 'https://ollama.com/search?c=tools', es: 'nome del modello scaricato' },
+  { id: 'altro', nome: 'Altro (scrivo l\'indirizzo)', url: '', chiavi: '', modelli: '', es: 'nome del modello' }
+];
+const servizioDi = url => SERVIZI.find(s => s.url && s.url === url) || SERVIZI[SERVIZI.length - 1];
+const link = (href, testo) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${testo} ↗</a>`;
+function aiuto(s) {
+  if (s.id === 'ollama') return `<b>Nessuna chiave.</b> Ollama deve essere acceso e <b>autorizzato</b> per questa pagina (variabile <b>OLLAMA_ORIGINS</b>, vedi le istruzioni). ${link(s.modelli, 'Modelli che usano gli strumenti')}`;
+  if (s.id === 'altro') return 'Scrivi l\'indirizzo <b>compatibile OpenAI</b> (di solito finisce con <b>/v1</b>). Deve accettare richieste dal browser.';
+  return `${link(s.chiavi, '<b>Richiedi qui la chiave API</b>')}
+    <ol><li><b>Accedi</b> (o registrati) al sito.</li><li><b>Crea una chiave</b> e copiala qui sotto.</li>
+    <li>${link(s.modelli, 'Scegli un modello')} che sappia usare gli <b>strumenti («tools»)</b> e copia il suo <b>nome esatto</b>.</li></ol>`;
+}
+
 function leggi() {
   for (const s of ['sessionStorage', 'localStorage']) {
     try { const v = window[s].getItem(K); if (v) return JSON.parse(v); } catch (e) { /* memoria non disponibile */ }
@@ -2707,16 +3000,24 @@ function impostazioni() {
   const c = leggi() || {};
   pannello().innerHTML = `<div class="aih"><b>Assistente · impostazioni</b><button id="aix" aria-label="Chiudi">×</button></div>
   <div class="aib form">
-    <label>Indirizzo API (compatibile OpenAI)<input id="aiurl" value="${esc(c.url || 'https://api.openai.com/v1')}"></label>
-    <label>Modello<input id="aimod" value="${esc(c.modello || '')}" placeholder="nome del modello del tuo servizio"></label>
+    <label>Servizio<select id="aiserv">${SERVIZI.map(s => `<option value="${s.id}">${s.nome}</option>`).join('')}</select></label>
+    <div class="aiuto" id="aiaiuto"></div>
+    <label>Indirizzo API (endpoint, compatibile OpenAI)<input id="aiurl" value="${esc(c.url || SERVIZI[0].url)}" placeholder="https://…/v1"></label>
+    <label>Modello<input id="aimod" value="${esc(c.modello || '')}" placeholder="nome del modello"></label>
     <label>Chiave API<input id="aikey" type="password" autocomplete="off" placeholder="${c.chiave ? 'già impostata (lascia vuoto per tenerla)' : 'facoltativa per modelli locali'}"></label>
     <label class="chk"><input type="checkbox" id="aiss"${c.soloScheda ? ' checked' : ''}> Dimentica tutto quando chiudo la scheda</label>
-    <p class="note">Quello che chiedi, e i dati dell'albero che l'assistente legge per risponderti (anche di persone viventi), vengono inviati all'indirizzo qui sopra.</p>
+    <p class="note">🔒 <b>La chiave si salva solo in questo browser</b> e viene inviata soltanto all'indirizzo qui sopra.</p>
+    <p class="note">Quello che chiedi, e i dati dell'albero che l'assistente legge per risponderti (anche di persone viventi), vengono inviati a quel servizio. <b>Valgono le sue condizioni e la sua privacy policy</b>: <b>non ci si assume alcuna responsabilità</b> sull'uso che servizi, modelli o agenti fanno dei dati.</p>
     <label class="chk"><input type="checkbox" id="aiok"${c.consenso ? ' checked' : ''}> Ho capito e sono d'accordo</label>
     <p class="errore" id="aierr" hidden></p>
     <div class="azioni"><button class="btn danger" id="aidel">Cancella chiave</button><button class="btn primary" id="aisave">Salva</button></div>
   </div>`;
   $('#aix').onclick = apri;
+  const serv = $('#aiserv'), url = $('#aiurl');
+  const mostra = () => { const s = SERVIZI.find(x => x.id === serv.value); $('#aiaiuto').innerHTML = aiuto(s); $('#aimod').placeholder = s.es; };
+  serv.value = servizioDi(url.value).id; mostra();
+  serv.onchange = () => { url.value = SERVIZI.find(x => x.id === serv.value).url; $('#aimod').value = ''; $('#aikey').value = ''; $('#aiok').checked = false; mostra(); };
+  url.oninput = () => { serv.value = servizioDi(url.value.trim().replace(/\/+$/, '')).id; mostra(); };
   $('#aidel').onclick = () => { scordaConfig(); storia = []; impostazioni(); };
   $('#aisave').onclick = () => {
     const url = $('#aiurl').value.trim().replace(/\/+$/, ''), modello = $('#aimod').value.trim();
@@ -2803,6 +3104,8 @@ async function invia() {
     for (let passo = 0; passo < 12; passo++) {
       const h = { 'Content-Type': 'application/json' };
       if (c.chiave) h.Authorization = 'Bearer ' + c.chiave;
+      // Anthropic accetta chiamate dirette dal browser solo se lo si dichiara
+      if (new URL(c.url).hostname === 'api.anthropic.com') h['anthropic-dangerous-direct-browser-access'] = 'true';
       const r = await fetch(c.url + '/chat/completions', { method: 'POST', headers: h, credentials: 'omit', referrerPolicy: 'no-referrer',
         body: JSON.stringify({ model: c.modello, messages: [{ role: 'system', content: sistema }, ...storia], tools: API.strumenti() }) });
       if (!r.ok) throw new Error('il servizio ha risposto ' + r.status + ' ' + (await r.text()).slice(0, 200));
@@ -2829,6 +3132,83 @@ return { apri, azzera };
 })();
 
 /* ====================================================================================
+   MENU SULLA PERSONA: tasto destro (o tocco prolungato) su una casella, un settore del
+   ventaglio o un nome. Permette di cambiare la parentela senza selezionare prima.
+   ==================================================================================== */
+let MENU_PID = null, IGNORA_CLIC = 0;
+function chiudiMenu() {
+  const m = document.getElementById('ctx'); if (m) m.remove();
+  document.querySelectorAll('.bersaglio').forEach(e => e.classList.remove('bersaglio'));
+  MENU_PID = null;
+}
+function menuPersona(pid, x, y, elemento) {
+  chiudiMenu();
+  const p = DB && DB.people[pid]; if (!p) return;
+  MENU_PID = pid;
+  if (elemento) elemento.classList.add('bersaglio');
+  const nome = p.vuota ? 'Sconosciuto/a' : fullName(p);
+  const apri = () => { if (!VISTE_ALBERO.includes(VIEW)) VIEW = 'nuclei'; centra(pid); };
+  const voci = [
+    'Cambia la parentela',
+    ['+ Aggiungi un parente…', () => dlgAggiungi(pid)],
+    ['🔗 Collega a una persona già presente…', () => dlgCollega(pid)],
+    ['✂ Modifica o togli legami…', () => dlgPersona(pid, 'fam')],
+    ...(p.vuota ? [['↔ È una persona già presente…', () => dlgSostituisci(pid)]] : []),
+    'Altro',
+    ['✎ Modifica i dati', () => dlgPersona(pid)],
+    ['🌳 Apri i suoi rami', apri],
+    ['👤 Seleziona e apri la scheda', () => { select(pid); apriScheda(true); }],
+    ['⇄ Tutte le relazioni', () => { select(pid); CENTRO = pid; setView('rel'); }],
+    ...(pid === ME ? [] : [['★ Rendi persona principale', () => rendiPrincipale(pid)]])
+  ];
+  const m = document.createElement('div');
+  m.id = 'ctx'; m.setAttribute('role', 'menu');
+  const testa = document.createElement('div'); testa.className = 'ctx-nome'; testa.textContent = nome; m.appendChild(testa);
+  for (const v of voci) {
+    const e = document.createElement(typeof v === 'string' ? 'h4' : 'button');
+    if (typeof v === 'string') e.textContent = v;
+    else { e.type = 'button'; e.setAttribute('role', 'menuitem'); e.textContent = v[0]; e.onclick = () => { chiudiMenu(); v[1](); }; }
+    m.appendChild(e);
+  }
+  document.body.appendChild(m);
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
+}
+/** la persona sotto il puntatore, se c'è */
+function personaDa(bersaglio) {
+  const e = bersaglio.closest && bersaglio.closest('[data-p],[data-go]');
+  return e && !e.closest('#dlg') ? { pid: e.dataset.p || e.dataset.go, el: e } : null;
+}
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('#ctx')) { e.preventDefault(); return; }
+  const k = personaDa(e.target);
+  if (!k) { chiudiMenu(); return; }
+  e.preventDefault();
+  const r = k.el.getBoundingClientRect();
+  menuPersona(k.pid, e.clientX || r.x + r.width / 2, e.clientY || r.y + r.height / 2, k.el);   // tastiera: senza coordinate
+});
+// telefono: tocco prolungato (Safari su iPhone non genera «contextmenu»)
+(function () {
+  let t = null, da = null;
+  const basta = () => { clearTimeout(t); t = null; };
+  document.addEventListener('pointerdown', e => {
+    basta();
+    if (!e.target.closest('#ctx')) chiudiMenu();
+    const k = e.pointerType === 'touch' && e.isPrimary && personaDa(e.target);
+    if (!k) return;
+    da = [e.clientX, e.clientY];
+    t = setTimeout(() => { IGNORA_CLIC = Date.now() + 1500; menuPersona(k.pid, da[0], da[1], k.el); }, 550);
+  }, true);
+  document.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - da[0], e.clientY - da[1]) > 10) basta(); }, true);
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { basta(); if (IGNORA_CLIC) IGNORA_CLIC = Math.min(IGNORA_CLIC, Date.now() + 400); }, true));
+})();
+// il rilascio dopo un tocco prolungato non deve valere come clic
+window.addEventListener('click', e => { if (Date.now() < IGNORA_CLIC && !e.target.closest('#ctx')) { e.stopPropagation(); e.preventDefault(); } IGNORA_CLIC = 0; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('ctx')) { e.preventDefault(); e.stopImmediatePropagation(); chiudiMenu(); } }, true);
+window.addEventListener('resize', chiudiMenu);
+document.addEventListener('wheel', e => { if (!e.target.closest('#ctx')) chiudiMenu(); }, true);
+
+/* ====================================================================================
    FILE E SALVATAGGI
    - Scarica: nuovo file .gramps/.gpkg con data e ora (non sovrascrive mai l'originale)
    - Salvataggio automatico su file (Chrome/Edge): si sceglie un file, viene riscritto a
@@ -2837,7 +3217,7 @@ return { apri, azzera };
    - Bozza nel browser (IndexedDB) a ogni modifica, per recuperare dopo un arresto
    - Avviso alla chiusura della scheda se ci sono modifiche non salvate
    ==================================================================================== */
-const SALVA = { a: 0, auto: null, timer: null, ogni10: true, ultimaCopia: 0, coda: Promise.resolve() };
+const SALVA = { errore: null, a: 0, auto: null, timer: null, ogni10: true, ultimaCopia: 0, coda: Promise.resolve() };
 const nonSalvato = () => G.aperto() && G.S.modifiche !== SALVA.a;
 
 function scaricaBlob(blob, nome) {
@@ -2858,12 +3238,65 @@ async function scarica() {
 function statoSalvataggio() {
   const s = $('#stato'); if (!s) return;
   const no = nonSalvato();
-  s.textContent = no ? '● Modifiche non salvate' : SALVA.auto ? '✓ Salvato in ' + SALVA.auto.name : G.S.modifiche ? '✓ Scaricato' : '';
-  s.className = 'stato' + (no ? ' no' : '');
+  s.textContent = SALVA.errore ? '⚠ Il file NON si aggiorna' : no ? '● Modifiche non salvate' : SALVA.auto ? '✓ Salvato in ' + SALVA.auto.name : G.S.modifiche ? '✓ Scaricato' : '';
+  s.className = 'stato' + (no || SALVA.errore ? ' no' : '');
   $('#undo').disabled = !G.S.undo.length; $('#redo').disabled = !G.S.redo.length;
   $('#auto').textContent = SALVA.auto ? 'Automatico: su file' : window.showSaveFilePicker ? 'Automatico: scegli il file…' : 'Automatico: attivo';
   $('#avvisoauto').textContent = '⚠ Salvataggio automatico attivo (' + (SALVA.auto ? 'file «' + SALVA.auto.name + '»' : 'browser e copia ogni 10 modifiche')
     + '): è solo un aiuto, non farci affidamento. Prima di chiudere premi «Scarica».';
+  if (window.matchMedia('(pointer: coarse)').matches) $('#avvisoauto').textContent = '⚠ Su telefono l\'avviso di chiusura può non comparire: premi «Scarica» spesso.';
+  $('#avvisoauto').classList.toggle('grave', !!SALVA.errore);
+  if (SALVA.errore) $('#avvisoauto').innerHTML = `<b>⚠ ATTENZIONE: NON riesco a scrivere in «${esc(SALVA.auto ? SALVA.auto.name : '')}». Le ultime modifiche NON sono nel file.</b>
+    <button class="btn" data-auto="scarica">⬇ Scarica ora</button><button class="btn" data-auto="riprova">Riprova</button><button class="btn" data-auto="scegli">Scegli un altro file</button>`;
+}
+/** scrittura fallita: barra rossa fissa; la finestra compare una volta, senza coprire un'altra già aperta */
+function guastoAuto(e) {
+  const nuovo = !SALVA.errore;
+  SALVA.errore = (e && (e.message || e.name)) || 'errore sconosciuto';
+  statoSalvataggio();
+  if (!nuovo || !$('#dlg').hidden) return;
+  dlg('⚠ Il salvataggio automatico NON funziona', `<p><b>Non riesco a scrivere in «${esc(SALVA.auto ? SALVA.auto.name : '')}»: le ultime modifiche NON sono nel file.</b></p>
+    <p>Possibili cause: <b>permesso negato</b>, cartella di sola lettura, disco o chiavetta <b>scollegati</b>, file spostato o aperto da un altro programma.</p>
+    <p class="note">Dettaglio del browser: ${esc(SALVA.errore)}</p>
+    <p class="errore">Scarica subito il file, poi scegli un'altra posizione.</p>
+    <div class="azioni"><button class="btn" id="no">Ho capito</button><button class="btn" id="altro">Scegli un altro file</button><button class="btn primary" id="si">⬇ Scarica adesso</button></div>`,
+  () => {
+    $('#no').onclick = chiudiDlg;
+    $('#altro').onclick = () => { chiudiDlg(); attivaAuto(); };
+    $('#si').onclick = async () => { await scarica(); chiudiDlg(); };
+  });
+}
+async function riprovaAuto() {
+  try { if (SALVA.auto.requestPermission) await SALVA.auto.requestPermission({ mode: 'readwrite' }); } catch (e) { /* lo dirà la scrittura */ }
+  try { await scriviAuto(); setBanner('Ora il file è aggiornato: «' + SALVA.auto.name + '».'); } catch (e) { setBanner('Ancora non riesco a scrivere: scarica il file.', true); }
+}
+/** apre il file con il permesso di riscriverlo (Chrome/Edge), dopo aver messo al sicuro l'originale */
+async function apriConSalvataggio() {
+  const m = $('#startmsg');
+  let h, f;
+  try {
+    [h] = await window.showOpenFilePicker({ types: [{ description: 'Database Gramps', accept: { 'application/gzip': ['.gramps', '.gpkg'] } }] });
+    f = await h.getFile();
+  } catch (e) { if (e.name !== 'AbortError') m.textContent = 'Non riesco ad aprire il file: ' + e.message; return; }
+  if (!/\.(gramps|gpkg)$/i.test(f.name)) { m.textContent = 'Il salvataggio nel file funziona solo con .gramps e .gpkg: usa il pulsante «Apri senza salvare nel file».'; return; }
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const copia = f.name.replace(/\.(gramps|gpkg)$/i, x => `_originale_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${x}`);
+  dlg('Salvare direttamente in questo file?', `<p><b>Ogni modifica verrà scritta SOPRA «${esc(f.name)}».</b></p>
+    <p>Appena confermi scarico una <b>copia dell'originale</b> («${esc(copia)}») nella cartella Download: <b>conservala</b>.</p>
+    <p class="errore">Non tenere lo stesso file aperto in altri programmi, e non farci affidamento: prima di chiudere controlla che in alto ci sia «✓ Salvato».</p>
+    <div class="azioni"><button class="btn" id="no">Annulla</button><button class="btn" id="senza">Apri senza salvare nel file</button><button class="btn primary" id="si">Sì, salva in questo file</button></div>`,
+  () => {
+    $('#no').onclick = chiudiDlg;
+    $('#senza').onclick = () => { chiudiDlg(); apriFile(f); };
+    $('#si').onclick = async () => {
+      let ok = 'granted';
+      try { if (h.requestPermission) ok = await h.requestPermission({ mode: 'readwrite' }); } catch (e) { ok = 'denied'; }
+      chiudiDlg();
+      scaricaBlob(new Blob([await f.arrayBuffer()]), copia);
+      await apriFile(f, h);
+      if (SALVA.auto && ok !== 'granted') guastoAuto(new Error('permesso di scrittura non concesso'));
+    };
+  });
 }
 async function attivaAuto() {
   if (!window.showSaveFilePicker) { setBanner('Questo browser non permette di scrivere direttamente su file: resta attiva la copia scaricata ogni 10 modifiche. Con Chrome o Edge il salvataggio automatico funziona.', true); return; }
@@ -2872,7 +3305,7 @@ async function attivaAuto() {
     SALVA.auto = await window.showSaveFilePicker({ suggestedName: nome, types: [{ description: 'Database Gramps', accept: { 'application/gzip': ['.' + G.S.formato] } }] });
     await scriviAuto();
     setBanner('Salvataggio automatico attivo su «' + SALVA.auto.name + '».');
-  } catch (e) { if (e.name !== 'AbortError') { SALVA.auto = null; setBanner('Salvataggio automatico non riuscito: ' + e.message, true); } }
+  } catch (e) { if (e.name !== 'AbortError') guastoAuto(e); }
   statoSalvataggio();
 }
 /** le scritture sono in coda: due modifiche ravvicinate non si pestano */
@@ -2880,8 +3313,9 @@ function scriviAuto() {
   SALVA.coda = SALVA.coda.catch(() => {}).then(async () => {
     const h = SALVA.auto; if (!h) return;
     const n = G.S.modifiche, f = await G.esporta();
-    const w = await h.createWritable(); await w.write(f.blob); await w.close();
-    SALVA.a = n; statoSalvataggio();
+    try { const w = await h.createWritable(); await w.write(f.blob); await w.close(); }
+    catch (e) { if (SALVA.auto === h) guastoAuto(e); throw e; }
+    SALVA.a = n; SALVA.errore = null; statoSalvataggio();
   });
   return SALVA.coda;
 }
@@ -2889,8 +3323,9 @@ function scriviAuto() {
 /** proposta all'apertura: il browser scrive su un file solo se lo si sceglie con un clic */
 function proponiAuto() {
   const conFile = !!window.showSaveFilePicker;
-  dlg('Salvataggio automatico', `<p>È <b>già attivo</b>: copia nel browser a ogni modifica e file scaricato ogni 10 modifiche.</p>
-    ${conFile ? '<p>Con un clic puoi anche scegliere un file da aggiornare <b>a ogni modifica</b>.</p>' : '<p class="note">Questo browser non può scrivere direttamente su un file: con Chrome o Edge si può.</p>'}
+  dlg('Salvataggio automatico', `<p><b>Il file che hai aperto NON viene modificato.</b></p>
+    <p>Sono già attivi: copia nel browser a ogni modifica e <b>file scaricato ogni 10 modifiche</b>.</p>
+    ${conFile ? '<p>Con un clic puoi scegliere un <b>file nuovo</b> da aggiornare <b>a ogni modifica</b>.</p>' : '<p class="note"><b>Questo browser non può scrivere direttamente su un file</b>: con Chrome o Edge su computer si può.</p>'}
     <p class="errore">Non farci affidamento: può interrompersi senza che tu te ne accorga. Prima di chiudere premi sempre «Scarica» e conserva il file.</p>
     <div class="azioni">${conFile ? '<button class="btn" id="no">Continua senza file</button><button class="btn primary" id="si">Scegli il file…</button>' : '<button class="btn primary" id="no">Ho capito</button>'}</div>`,
   () => {
@@ -2900,17 +3335,52 @@ function proponiAuto() {
 }
 
 // ---------------------------------------------------------------- tema chiaro/scuro
-const TEMI = { auto: '◐ Tema: automatico', light: '☀ Tema: chiaro', dark: '☾ Tema: scuro' };
-let TEMA = 'auto';
+// senza scelta si segue il computer; ogni clic passa al tema OPPOSTO a quello che si vede
+let TEMA = null;
+const scuroSistema = window.matchMedia('(prefers-color-scheme: dark)');
+const eScuro = () => TEMA ? TEMA === 'dark' : scuroSistema.matches;
 function applicaTema(t) {
-  TEMA = TEMI[t] ? t : 'auto';
-  if (TEMA === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = TEMA;
-  for (const id of ['#tema', '#tema0']) { const b = $(id); if (b) b.textContent = TEMI[TEMA]; }
+  TEMA = t === 'dark' || t === 'light' ? t : null;
+  if (TEMA) document.documentElement.dataset.theme = TEMA; else delete document.documentElement.dataset.theme;
+  for (const id of ['#tema', '#tema0']) { const b = $(id); if (b) b.textContent = eScuro() ? '☀ Chiaro' : '☾ Scuro'; }
 }
 function cambiaTema() {
-  const giro = Object.keys(TEMI);
-  applicaTema(giro[(giro.indexOf(TEMA) + 1) % giro.length]);
+  applicaTema(eScuro() ? 'light' : 'dark');
   try { localStorage.setItem('albero-tema', TEMA); } catch (e) { /* solo la preferenza: si può perdere */ }
+}
+scuroSistema.addEventListener('change', () => applicaTema(TEMA));
+
+// ---------------------------------------------------------------- guida
+function dlgGuida() {
+  const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
+  dlg('Come si usa', t('Muoversi nell\'albero', [
+    ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
+    ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],
+    ['✔ SELEZIONATO', 'la casella color oro è <b>la persona che hai selezionato</b>: la sua scheda è a destra'],
+    ['Un clic', '<b>seleziona</b> la persona e apre la sua scheda'],
+    ['Doppio clic', 'apre i <b>rami di quella persona</b>: l\'albero si ricentra su di lei e mostra antenati, fratelli e discendenti'],
+    ['⋯ in una casella', 'ha altri parenti non mostrati: cliccalo per aprirli'],
+    ['✕ Deseleziona (o Esc)', 'toglie la selezione e mostra <b>l\'albero completo</b>'],
+    ['Trascina · rotellina', 'sposta e ingrandisce; «Vedi tutto» inquadra tutto'],
+    ['Su telefono', '<b>doppio tocco</b> apre i rami, <b>due dita</b> ingrandiscono, la barra in basso apre la scheda. L\'avviso di chiusura può non comparire: scarica spesso']])
+  + t('Aggiungere e modificare', [
+    ['Casella tratteggiata', '<b>è vuota</b>, qui manca qualcuno: si apre la piccola finestra per inserire <b>solo quel genitore</b>'],
+    ['+ sotto la casella (o «+ Parente»)', 'si apre lo schema <b>con tutti i parenti</b>: genitori, fratelli, partner, figli, adottivi, zii, cugini…'],
+    ['✎ Modifica', 'nome, date, luoghi, eventi, note, famiglie'],
+    ['Collega…', 'aggancia un ramo scollegato a una persona'],
+    ['↶', '<b>annulla</b> l\'ultima modifica']])
+  + t('Trovare', [
+    ['Cerca in alto', 'porta subito alla persona'],
+    ['★', 'sceglie la persona principale'],
+    ['Schede in alto', 'nuclei, antenati, ventaglio, discendenti, elenchi, relazioni, parentele, linee di vita, luoghi']])
+  + t('Salvare (importante)', [
+    ['⬇ Scarica', 'salva il file: <b>fallo sempre prima di chiudere</b>'],
+    ['Apri e salva da solo', '<b>solo Chrome/Edge</b>, scegliendo il file col pulsante ①: <b>viene sovrascritto</b> a ogni modifica (con copia dell\'originale)'],
+    ['Trascinare il file', 'lo apre <b>senza modificarlo</b>: non salva da solo nel tuo file'],
+    ['Barra rossa', '<b>il file NON si sta aggiornando</b>: scarica subito'],
+    ['Automatico', 'è solo un aiuto: <b>non farci affidamento</b>'],
+    ['In Gramps', 'crea un albero <b>nuovo e vuoto</b> e importa il file scaricato']])
+  + '<div class="azioni"><button class="btn primary" id="ok">Ho capito</button></div>', () => { $('#ok').onclick = chiudiDlg; });
 }
 
 // ---------------------------------------------------------------- bozza di recupero
@@ -2938,8 +3408,8 @@ async function leggiBozza() {
 function dopoModifica(label) {
   statoSalvataggio(); bozza();
   clearTimeout(SALVA.timer);
-  if (SALVA.auto) SALVA.timer = setTimeout(() => scriviAuto().catch(e => setBanner('Salvataggio automatico non riuscito: ' + e.message + '. Usa «Scarica».', true)), 600);
-  else if (SALVA.ogni10 && G.S.modifiche - SALVA.ultimaCopia >= 10) scarica();
+  if (SALVA.auto) SALVA.timer = setTimeout(() => scriviAuto().catch(() => {}), 600);   // l'errore lo mostra guastoAuto
+  if ((!SALVA.auto || SALVA.errore) && SALVA.ogni10 && G.S.modifiche - SALVA.ultimaCopia >= 10) scarica();
   setBanner(label + '.');
 }
 
@@ -2949,18 +3419,23 @@ function mostraApp() {
   AI.azzera(); $('#aib0').hidden = false;
   ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
   $('#nomefile').textContent = G.S.nomeFile;
-  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null;
+  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null;
   aggiorna(); statoSalvataggio();
 }
-async function apriFile(f) {
+async function apriFile(f, scrivibile) {
   if (!f) return;
   const m = $('#startmsg'); m.textContent = 'Lettura in corso…';
   try {
     await G.apri(await f.arrayBuffer(), f.name);
     m.textContent = '';
     mostraApp();
-    setBanner('Caricato «' + f.name + '». L\'originale non viene toccato: per conservare le modifiche usa «Scarica».');
-    proponiAuto();
+    if (scrivibile) {
+      SALVA.auto = scrivibile; statoSalvataggio();
+      setBanner('Caricato «' + f.name + '»: ogni modifica viene salvata in questo file. Doppio clic su una persona per aprire i suoi rami.');
+    } else {
+      setBanner('Caricato «' + f.name + '». Il file non viene modificato. Doppio clic su una persona per aprire i suoi rami; il resto è in «? Guida».');
+      proponiAuto();
+    }
   } catch (e) {
     m.textContent = 'Non riesco a leggere il file: ' + e.message + ' Servono .gramps, .gpkg o XML di Gramps (in Gramps: Albero genealogico → Esporta).';
   }
@@ -3010,10 +3485,21 @@ function avvio() {
   const scegli = $('#file');
   scegli.addEventListener('change', () => { apriFile(scegli.files[0]); scegli.value = ''; });
   $('#nuovo').onclick = () => { G.nuovo(); mostraApp(); proponiAuto(); };
-  let salvato = 'auto';
-  try { salvato = localStorage.getItem('albero-tema') || 'auto'; } catch (e) { /* memoria non disponibile */ }
+  let salvato = null;
+  try { salvato = localStorage.getItem('albero-tema'); } catch (e) { /* memoria non disponibile */ }
   applicaTema(salvato);
   $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
+  $('#guida').onclick = dlgGuida; $('#guida0').onclick = dlgGuida;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || $('#app').hidden || !$('#dlg').hidden || !$('#aip').hidden) return;
+    if (e.target.matches && e.target.matches('input,textarea,select')) return;
+    deseleziona();
+  }, true);   // in cattura: vede la finestra ancora aperta, prima che Esc la chiuda
+  if (window.matchMedia('(pointer: coarse)').matches) $('#file').removeAttribute('accept');
+  const conFile = !!(window.showOpenFilePicker && window.showSaveFilePicker);
+  $('#modoauto').hidden = !conFile; $('#noauto').hidden = conFile;
+  if (!conFile) $('#titolo2').innerHTML = 'Apri il tuo file';
+  $('#apriauto').onclick = apriConSalvataggio;
   const dz = $('#dz');
   ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
@@ -3042,11 +3528,13 @@ function avvio() {
     if (e.key === 'Escape' && !$('#dlg').hidden) { chiudiDlg(); return; }
     if (!(e.ctrlKey || e.metaKey) || !G.aperto()) return;
     const k = e.key.toLowerCase();
-    if (k === 's') { e.preventDefault(); SALVA.auto ? scriviAuto() : scarica(); }
+    if (k === 's') { e.preventDefault(); SALVA.auto && !SALVA.errore ? scriviAuto().catch(() => {}) : scarica(); }
     else if (k === 'z' && $('#dlg').hidden && !/INPUT|TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? G.ripeti() : G.annulla(); aggiorna(); }
   });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-x]')) { setBanner(''); return; }
+    const au = e.target.closest('[data-auto]');
+    if (au) { ({ scarica: () => scarica(), riprova: riprovaAuto, scegli: attivaAuto })[au.dataset.auto](); return; }
     const t = s => e.target.closest('[' + s + ']');
     let x;
     if ((x = t('data-act'))) {
@@ -3060,6 +3548,8 @@ function avvio() {
       else if (a === 'legami') dlgPersona(FOCUS, 'fam');
       else if (a === 'centra') { if (!VISTE_ALBERO.includes(VIEW)) VIEW = 'nuclei'; centra(FOCUS); }
       else if (a === 'casa') centra(ME);
+      else if (a === 'desel') deseleziona();
+      else if (a === 'foglio') apriScheda(!SCHEDA_APERTA);
       else if (a === 'svg') salvaSvg();
       else if (a === 'csv') esportaCsv();
       else if (a === 'calc') { CALC = { a: ME, b: FOCUS }; setView('calc'); }

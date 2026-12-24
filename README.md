@@ -11,32 +11,39 @@ il database lo carichi tu ogni volta.
 > Software per solo scopo personale, senza garanzie. Nessuna responsabilità sul software, sui
 > dati, sul loro utilizzo o su eventuali danni arrecati. Vietato l'uso a scopo di lucro. Licenza CC BY-NC-SA 4.0 ([dettagli in fondo](#avvertenze-e-licenza)).
 
+## Aprire il file: due modi **diversi**
+| | ① **Apri e salva da solo** | ② **Apri senza toccare il file** |
+|---|---|---|
+| Come | pulsante «Scegli il file **e salva automaticamente**» | **trascina** il file, o «Apri senza salvare nel file» |
+| Il tuo file | **viene sovrascritto** a ogni modifica | **non viene mai modificato** |
+| Copia dell'originale | **scaricata subito**, conservala | non serve |
+| Per conservare le modifiche | già nel file | premi **⬇ Scarica** |
+| Dove funziona | **solo Chrome ed Edge** (computer) | ovunque |
+
+> ⚠️ **Se il programma non riesce a scrivere** (permesso negato, cartella di sola lettura, disco
+> scollegato) compaiono una finestra di avviso e una **barra rossa**: **il file NON si sta
+> aggiornando**. Premi **⬇ Scarica** e scegli un'altra posizione.
+
 ## In 5 passi
 1. In Gramps: **Albero genealogico → Esporta → Gramps XML** (`.gramps`), oppure il pacchetto
    con le foto (`.gpkg`).
-2. Apri `albero-genealogico.html` e trascina dentro il file.
+2. Apri `albero-genealogico.html` e scegli **uno dei due modi** qui sopra.
 3. Guarda e modifica l'albero.
-4. Premi **⬇ Scarica** (Ctrl/Cmd+S) o attiva il **salvataggio automatico**.
-5. In Gramps: crea un albero **nuovo e vuoto** → **Importa** il file scaricato.
-   (Importando sopra l'albero vecchio si rischiano doppioni.)
-
-> Il file originale non viene mai modificato. Ogni scaricamento ha data e ora nel nome.
+4. **Prima di chiudere** premi **⬇ Scarica** (Ctrl/Cmd+S) o controlla che ci sia «**✓ Salvato**».
+5. In Gramps: crea un albero **nuovo e vuoto** → **Importa** il file.
+   (Importando sopra l'albero vecchio si rischiano **doppioni**.)
 
 ## Salvare: cosa protegge cosa
 | Meccanismo | Quando | Affidabilità |
 |---|---|---|
-| **Scarica** | quando premi il pulsante | è un file vero: sicuro |
-| **Salvataggio automatico su file** (Chrome/Edge) | a ogni modifica, sul file che scegli nella finestra proposta all'apertura | un aiuto: non farci affidamento. Il file va scelto a ogni apertura |
-| Copia scaricata automatica | attiva di default: ogni 10 modifiche, se non hai scelto un file | sicura, ma finisce in Download |
-| Avviso di chiusura | a ogni tentativo di chiudere con modifiche non salvate | la finestra è del browser, il testo lo sceglie lui; se resti compare il nostro «scarica o perderai tutto» |
+| **⬇ Scarica** | quando premi il pulsante | è un file vero: **la più sicura** |
+| **Salvataggio nel file** (Chrome/Edge) | a ogni modifica | **non farci affidamento**; il file va scelto a ogni apertura |
+| Copia scaricata automatica | ogni **10 modifiche**, se non salvi nel file (o se la scrittura fallisce) | finisce in Download |
+| Avviso di chiusura | chiudendo con modifiche non salvate | su computer; **sul telefono può non comparire** |
 | Recupero di emergenza | alla riapertura | **SCONSIGLIATO**: sta solo nel browser e può sparire |
 
-Nessuna pagina web può *obbligare* a scaricare quando si chiude: se confermi «Esci», le
-modifiche non scaricate restano solo nella copia di emergenza.
-
-> **Il salvataggio automatico è attivo di default, ma non farci affidamento**: può
-> interrompersi (permesso revocato, disco scollegato, scheda sospesa, download bloccati).
-> Prima di chiudere premi sempre **Scarica** e conserva il file.
+Nessuna pagina web può *obbligare* a scaricare quando si chiude. **Il salvataggio automatico è un
+aiuto, non una garanzia.**
 
 ## Schermate (albero dimostrativo)
 | | |
@@ -46,6 +53,7 @@ modifiche non scaricate restano solo nella copia di emergenza.
 | ![Modifica](docs/img/06-modifica.png) Modifica | ![Elenchi e ricerca](docs/img/07-elenco-ricerca.png) Elenchi e ricerca |
 | ![Relazioni](docs/img/08-relazioni.png) Relazioni | ![Gradi di parentela](docs/img/09-gradi-parentela.png) Gradi di parentela |
 | ![Assistente](docs/img/10-assistente.png) Assistente AI | ![Modalità scura](docs/img/11-scura.png) Modalità scura |
+| ![Menu col tasto destro](docs/img/12-menu.png) Menu col tasto destro | <img src="docs/img/13-telefono.png" width="300" alt="Su telefono"> Su telefono |
 
 ## Le viste
 - **Nuclei familiari**: antenati, fratelli, cugini e discendenti, con le coppie affiancate.
@@ -57,8 +65,26 @@ modifiche non scaricate restano solo nella copia di emergenza.
 - **Relazioni**: tutti i legami di una persona. **Gradi di parentela**, **Linee di vita**,
   **Luoghi**, **Storie**.
 
-Muoversi: trascina per spostare, rotellina per ingrandire, clic per selezionare, doppio clic
-(o ⋯) per centrare, «Vedi tutto» per l'insieme. «Salva immagine» crea un file SVG.
+### Muoversi nell'albero
+| Gesto | Cosa fa |
+|---|---|
+| Clic | **seleziona** la persona (casella **color oro** con «✔ SELEZIONATO») e apre la scheda |
+| **Tasto destro** (o **tocco prolungato**) | menu per **cambiare la parentela** di chiunque, senza selezionarlo prima |
+| **Doppio clic** | **apre i rami di quella persona** (l'albero si ricentra su di lei) |
+| ⋯ nella casella | mostra i parenti non ancora visibili |
+| **✕ Deseleziona** o **Esc** | toglie la selezione e torna all'albero completo |
+| Trascina / rotellina | sposta / ingrandisce; «Vedi tutto» inquadra tutto |
+
+**Colora i rami** (nelle viste ad albero, **attivo di partenza**): le linee **spesse e colorate**
+seguono ascendenti e discendenti della persona selezionata, e il resto si attenua. Collegamenti
+che si incrociano o si sfiorano hanno **colori diversi**. Si disattiva con la casella sopra
+l'albero; la scelta è ricordata.
+
+**Su telefono:** un tocco seleziona, **doppio tocco** apre i rami, **due dita** ingrandiscono, la
+barra in basso apre la scheda della persona. Sul telefono l'avviso di chiusura può non comparire:
+scarica spesso. Provato solo simulando il telefono in Chrome, non su un apparecchio vero.
+
+Il pulsante **? Guida** riassume tutto dentro il programma. «Salva immagine» crea un file SVG.
 
 ## Dove finiscono i dati
 Il programma **non ha server** e non invia nulla. I dati stanno in: memoria della pagina, copia di
@@ -74,24 +100,19 @@ emergenza nel browser, file che scarichi o scegli. Escono dal computer solo se l
 Con un assistente su `localhost` anche l'AI resta sul computer. Senza assistente e senza clic sui
 collegamenti, verificato con `node tests/rete.mjs <file.gramps>`: nessuna richiesta di rete.
 
-## Modalità scura
-Il pulsante **Tema** (in alto e nella schermata iniziale) alterna automatico (segue il
-computer), chiaro e scuro. La scelta resta nel browser.
-
-### Usando la pagina online
-Il database **non viene caricato**: il browser lo legge e lo tiene sul tuo computer. GitHub
-riceve solo la richiesta della pagina (e, come ogni sito, registra l'indirizzo IP). La copia di
-emergenza e la chiave AI stanno nel browser e sono leggibili anche dalle altre pagine di
-`ludv1c0.github.io`. Su un computer non tuo, a fine lavoro cancella i dati del sito.
+## Modalità scura e preferenze
+Il pulsante **☾ Scuro / ☀ Chiaro** passa all'altro tema. Il browser ricorda la scelta, insieme
+alle opzioni dell'albero (caselle vuote e numero di generazioni). Finché non scegli, segue il
+computer.
 
 ## Persona principale
 Il pulsante **★** in alto (o «Rendi principale» nella scheda) sceglie da chi partono alberi e
 parentele. È la «persona predefinita» di Gramps e viene salvata nel file.
 
 ## Aggiungere e collegare
-- **Caselle tratteggiate**: manca qualcuno (per esempio si sa la madre ma non il padre).
-  Cliccala per crearlo o sceglierlo tra le persone già presenti.
-- **+ Parente** (o il «+» sotto la scheda): padre, madre, fratelli, partner, figli;
+- **Caselle tratteggiate**: sono **vuote**, manca qualcuno (per esempio si sa la madre ma non il
+  padre). Cliccandole si apre la piccola finestra per inserire **solo quel genitore**.
+- **+ Parente** (o il «+» sotto la casella): si apre lo schema **con tutti i parenti**: padre, madre, fratelli, partner, figli;
   secondo partner, relazione fuori dal matrimonio, genitore biologico o illegittimo, adottivo,
   patrigno; nonni, zii, cugini, nipoti, antenati lontani.
 - **Collega…**: aggancia una persona (e tutto il suo ramo) a un'altra.
@@ -124,14 +145,22 @@ gli stessi comandi del programma; non legge altri file del computer. Le modifich
 file Gramps quando lo scarichi (o subito, se hai scelto il file per il salvataggio automatico).
 
 **Come si usa**
-1. Scrivi indirizzo compatibile OpenAI, nome del modello (deve saper usare gli strumenti,
-   «tools») e chiave.
-2. Accetta l'avviso: **i dati che l'assistente legge vengono inviati a quel servizio**.
-3. Chiedi, per esempio: «chi manca tra i bisnonni?».
+1. Apri la bolla ✨ e scegli il **servizio**: OpenRouter, OpenAI, Google Gemini, Anthropic
+   Claude, Mistral, Ollama, oppure un **indirizzo scritto da te** (compatibile OpenAI).
+2. Segui «**Richiedi qui la chiave API**»: accedi, crea la chiave e copiala. Con
+   [OpenRouter](https://openrouter.ai/settings/keys) una sola chiave dà accesso a molti modelli.
+3. Scrivi il **nome del modello** (deve saper usare gli strumenti, «tools»).
+4. Accetta l'avviso e chiedi, per esempio: «chi manca tra i bisnonni?».
 
 Ogni modifica proposta va approvata (salvo tu scelga il contrario); le cancellazioni sempre.
-La chiave resta nel browser: si cancella con «Cancella chiave», pulendo cookie e dati dei
-siti, o chiudendo la scheda se spunti la relativa casella.
+
+> 🔒 **La chiave si salva solo nel tuo browser** e viene inviata soltanto all'indirizzo scelto. Si
+> cancella con «Cancella chiave», pulendo cookie e dati dei siti, o chiudendo la scheda se spunti
+> la relativa casella.
+>
+> **I dati che l'assistente legge vengono inviati al servizio scelto** e valgono le **sue
+> condizioni e la sua privacy policy**. **Non ci si assume alcuna responsabilità** sull'uso che
+> servizi, modelli o agenti fanno dei dati.
 
 **Modello sul tuo computer (Ollama).** Con le impostazioni normali Ollama rifiuta le richieste
 di questa pagina (verificato: risposta 403), va autorizzata con `OLLAMA_ORIGINS`:

@@ -8,7 +8,7 @@ src = radice / 'src'
 leggi = lambda n: (src / n).read_text(encoding='utf-8')
 
 css = '\n'.join(leggi(n) for n in ['base.css', 'viste.css', 'extra.css'])
-js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'file.js'])
+js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'menu.js', 'file.js'])
 assert '</script' not in js.lower()
 html = leggi('pagina.html').replace('/*CSS*/', css).replace('/*JS*/', "'use strict';\n" + js)
 (radice / 'albero-genealogico.html').write_text(html, encoding='utf-8')

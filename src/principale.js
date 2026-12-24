@@ -15,8 +15,22 @@ function aggiorna() {
   stats(); render();
 }
 
+// deselezione: ricorda CHI era selezionato; se la selezione cambia in qualunque modo, torna il pannello
+let DESEL = null;
+let SCHEDA_APERTA = false;      // solo su telefono: la scheda sale dal basso
+function apriScheda(v) {
+  SCHEDA_APERTA = v;
+  $('#side').classList.toggle('aperta', v);
+  const b = document.querySelector('.foglio'); if (b) { b.setAttribute('aria-expanded', v); b.querySelector('b').textContent = v ? '▼ Chiudi' : '▲ Scheda'; }
+}
+const deselezionato = () => DESEL !== null && DESEL === FOCUS;
+function deseleziona() {
+  if (!DB || !Object.keys(DB.people).length) return;
+  DESEL = FOCUS; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'tutto'; render(); window.scrollTo({ top: 0 });
+}
 function render() {
   const main = $('#main');
+  if (!deselezionato()) DESEL = null;
   const vuoto = !DB || !Object.keys(DB.people).length;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === VIEW)));
   if (vuoto) {
@@ -24,6 +38,10 @@ function render() {
     $('#side').innerHTML = ''; return;
   }
   const albero = VISTE_ALBERO.includes(VIEW);
+  main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
+  $('.layout').classList.toggle('senza', deselezionato());
+  if (deselezionato()) SCHEDA_APERTA = false;
+  $('#side').classList.toggle('aperta', SCHEDA_APERTA);
   const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami }[VIEW];
   const scroll = main.querySelector('.scroll'), sc = scroll ? scroll.scrollTop : 0;
   main.innerHTML = v();
@@ -38,7 +56,7 @@ function render() {
 function setView(v) { VIEW = v; if (VISTE_ALBERO.includes(v)) { VB = null; ULTIMA_CHIAVE = ''; } render(); window.scrollTo({ top: 0 }); }
 function select(id) {
   if (!DB.people[id]) return;
-  FOCUS = id; CALC.b = id;
+  DESEL = null; FOCUS = id; CALC.b = id;
   if (VIEW === 'fan' || VIEW === 'rel') CENTRO = id;
   render();
 }
@@ -63,7 +81,7 @@ function stats() {
 // ---------------------------------------------------------------- pannello persona
 const ALTRO_TESTO = a => Object.entries(a).map(([k, v]) => v + ' ' + k).join(', ');
 function sidePanel() {
-  const p = P(FOCUS); if (!p) return '';
+  const p = P(FOCUS); if (!p || deselezionato()) return '';
   const rel = FOCUS === ME ? null : relate(ME, FOCUS);
   const relTxt = rel && rel.kind !== 'none' ? rel.label : '';
   const riga = (e, extra) => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))}${e.p ? ' · ' + esc(placeName(e.p)) : ''}${extra || ''}${e.desc ? `<small>${esc(e.desc)}</small>` : ''}</li>`;
@@ -71,7 +89,9 @@ function sidePanel() {
   const unioni = p.fs.map(fid => { const f = F(fid), o = f.f === FOCUS ? f.m : f.f; return f.evd.map(e => riga(e, o ? ' · con ' + esc(fullName(P(o))) : '')).join(''); }).join('');
   const gruppo = (t, ids) => ids.length ? `<div class="grp"><h3>${t}</h3><div class="chips">${ids.map(i => chip(i)).join('')}</div></div>` : '';
   return `<div class="card sec person" id="person">
-    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato'}${p.live ? ' · vivente' : ''}</span><span class="note">${p.id}</span></div>
+    <div class="hai">Hai selezionato</div>
+    <button class="foglio" data-act="foglio" aria-expanded="${SCHEDA_APERTA}"><span><small>Selezionato</small> ${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</span><b>${SCHEDA_APERTA ? '▼ Chiudi' : '▲ Scheda'}</b></button>
+    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato'}${p.live ? ' · vivente' : ''}</span><span class="note">${p.id}</span><button class="btn mini2 desel" data-act="desel" title="Deseleziona e mostra tutto l'albero (Esc)">✕ Deseleziona</button></div>
     <h2 style="margin-top:8px">${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</h2>
     ${p.nick || p.alt.length ? `<div class="sub">${p.nick ? 'detto «' + esc(p.nick) + '»' : ''}${p.alt.length ? ' anche ' + esc(p.alt.join(', ')) : ''}</div>` : ''}
     <div class="sub">${esc(lifeSpan(p)) || 'Date non indicate'}</div>

@@ -39,5 +39,12 @@ try {
     ['11-scura', `document.getElementById('aib0').click();document.documentElement.dataset.theme='dark';document.getElementById('tema').textContent='☾ Tema: scuro';setView('antenati')`]
   ];
   for (const [n, e] of scena) { await val(e + ';setBanner(\'\');1'); await foto(n); }
+  // menu col tasto destro e telefono
+  await val(`applicaTema('light');document.getElementById('aip').hidden=true;setView('nuclei');centra(ME);setBanner('');1`);
+  await val(`(()=>{const e=[...document.querySelectorAll('.card-p')].find(g=>g.dataset.p!==ME && g.getBoundingClientRect().x>300 && g.getBoundingClientRect().x<700); const r=e.getBoundingClientRect(); menuPersona(e.dataset.p, r.x+90, r.y+30, e); return 1})()`);
+  await foto('12-menu');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 2, mobile: true });
+  await val(`chiudiMenu();centra(ME);setBanner('');1`);
+  await foto('13-telefono');
   ws.close(); console.log('ok');
 } finally { chrome.kill(); }

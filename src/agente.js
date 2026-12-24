@@ -11,6 +11,26 @@ const AI = (function () {
 const K = 'albero-ai';
 let storia = [], occupato = false, giro = 0;
 
+// servizi compatibili OpenAI che accettano richieste dal browser; «chiavi» = dove si richiede la chiave
+const SERVIZI = [
+  { id: 'openrouter', nome: 'OpenRouter', url: 'https://openrouter.ai/api/v1', chiavi: 'https://openrouter.ai/settings/keys', modelli: 'https://openrouter.ai/models?supported_parameters=tools', es: 'fornitore/nome-del-modello' },
+  { id: 'openai', nome: 'OpenAI', url: 'https://api.openai.com/v1', chiavi: 'https://platform.openai.com/api-keys', modelli: 'https://platform.openai.com/docs/models', es: 'nome del modello OpenAI' },
+  { id: 'gemini', nome: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', chiavi: 'https://aistudio.google.com/apikey', modelli: 'https://ai.google.dev/gemini-api/docs/models', es: 'nome del modello Gemini' },
+  { id: 'claude', nome: 'Anthropic Claude', url: 'https://api.anthropic.com/v1', chiavi: 'https://platform.claude.com/settings/keys', modelli: 'https://platform.claude.com/docs/en/models/overview', es: 'nome del modello Claude' },
+  { id: 'mistral', nome: 'Mistral', url: 'https://api.mistral.ai/v1', chiavi: 'https://console.mistral.ai/api-keys', modelli: 'https://docs.mistral.ai/getting-started/models/', es: 'nome del modello Mistral' },
+  { id: 'ollama', nome: 'Ollama (sul tuo computer)', url: 'http://localhost:11434/v1', chiavi: '', modelli: 'https://ollama.com/search?c=tools', es: 'nome del modello scaricato' },
+  { id: 'altro', nome: 'Altro (scrivo l\'indirizzo)', url: '', chiavi: '', modelli: '', es: 'nome del modello' }
+];
+const servizioDi = url => SERVIZI.find(s => s.url && s.url === url) || SERVIZI[SERVIZI.length - 1];
+const link = (href, testo) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${testo} ↗</a>`;
+function aiuto(s) {
+  if (s.id === 'ollama') return `<b>Nessuna chiave.</b> Ollama deve essere acceso e <b>autorizzato</b> per questa pagina (variabile <b>OLLAMA_ORIGINS</b>, vedi le istruzioni). ${link(s.modelli, 'Modelli che usano gli strumenti')}`;
+  if (s.id === 'altro') return 'Scrivi l\'indirizzo <b>compatibile OpenAI</b> (di solito finisce con <b>/v1</b>). Deve accettare richieste dal browser.';
+  return `${link(s.chiavi, '<b>Richiedi qui la chiave API</b>')}
+    <ol><li><b>Accedi</b> (o registrati) al sito.</li><li><b>Crea una chiave</b> e copiala qui sotto.</li>
+    <li>${link(s.modelli, 'Scegli un modello')} che sappia usare gli <b>strumenti («tools»)</b> e copia il suo <b>nome esatto</b>.</li></ol>`;
+}
+
 function leggi() {
   for (const s of ['sessionStorage', 'localStorage']) {
     try { const v = window[s].getItem(K); if (v) return JSON.parse(v); } catch (e) { /* memoria non disponibile */ }
@@ -29,16 +49,24 @@ function impostazioni() {
   const c = leggi() || {};
   pannello().innerHTML = `<div class="aih"><b>Assistente · impostazioni</b><button id="aix" aria-label="Chiudi">×</button></div>
   <div class="aib form">
-    <label>Indirizzo API (compatibile OpenAI)<input id="aiurl" value="${esc(c.url || 'https://api.openai.com/v1')}"></label>
-    <label>Modello<input id="aimod" value="${esc(c.modello || '')}" placeholder="nome del modello del tuo servizio"></label>
+    <label>Servizio<select id="aiserv">${SERVIZI.map(s => `<option value="${s.id}">${s.nome}</option>`).join('')}</select></label>
+    <div class="aiuto" id="aiaiuto"></div>
+    <label>Indirizzo API (endpoint, compatibile OpenAI)<input id="aiurl" value="${esc(c.url || SERVIZI[0].url)}" placeholder="https://…/v1"></label>
+    <label>Modello<input id="aimod" value="${esc(c.modello || '')}" placeholder="nome del modello"></label>
     <label>Chiave API<input id="aikey" type="password" autocomplete="off" placeholder="${c.chiave ? 'già impostata (lascia vuoto per tenerla)' : 'facoltativa per modelli locali'}"></label>
     <label class="chk"><input type="checkbox" id="aiss"${c.soloScheda ? ' checked' : ''}> Dimentica tutto quando chiudo la scheda</label>
-    <p class="note">Quello che chiedi, e i dati dell'albero che l'assistente legge per risponderti (anche di persone viventi), vengono inviati all'indirizzo qui sopra.</p>
+    <p class="note">🔒 <b>La chiave si salva solo in questo browser</b> e viene inviata soltanto all'indirizzo qui sopra.</p>
+    <p class="note">Quello che chiedi, e i dati dell'albero che l'assistente legge per risponderti (anche di persone viventi), vengono inviati a quel servizio. <b>Valgono le sue condizioni e la sua privacy policy</b>: <b>non ci si assume alcuna responsabilità</b> sull'uso che servizi, modelli o agenti fanno dei dati.</p>
     <label class="chk"><input type="checkbox" id="aiok"${c.consenso ? ' checked' : ''}> Ho capito e sono d'accordo</label>
     <p class="errore" id="aierr" hidden></p>
     <div class="azioni"><button class="btn danger" id="aidel">Cancella chiave</button><button class="btn primary" id="aisave">Salva</button></div>
   </div>`;
   $('#aix').onclick = apri;
+  const serv = $('#aiserv'), url = $('#aiurl');
+  const mostra = () => { const s = SERVIZI.find(x => x.id === serv.value); $('#aiaiuto').innerHTML = aiuto(s); $('#aimod').placeholder = s.es; };
+  serv.value = servizioDi(url.value).id; mostra();
+  serv.onchange = () => { url.value = SERVIZI.find(x => x.id === serv.value).url; $('#aimod').value = ''; $('#aikey').value = ''; $('#aiok').checked = false; mostra(); };
+  url.oninput = () => { serv.value = servizioDi(url.value.trim().replace(/\/+$/, '')).id; mostra(); };
   $('#aidel').onclick = () => { scordaConfig(); storia = []; impostazioni(); };
   $('#aisave').onclick = () => {
     const url = $('#aiurl').value.trim().replace(/\/+$/, ''), modello = $('#aimod').value.trim();
@@ -125,6 +153,8 @@ async function invia() {
     for (let passo = 0; passo < 12; passo++) {
       const h = { 'Content-Type': 'application/json' };
       if (c.chiave) h.Authorization = 'Bearer ' + c.chiave;
+      // Anthropic accetta chiamate dirette dal browser solo se lo si dichiara
+      if (new URL(c.url).hostname === 'api.anthropic.com') h['anthropic-dangerous-direct-browser-access'] = 'true';
       const r = await fetch(c.url + '/chat/completions', { method: 'POST', headers: h, credentials: 'omit', referrerPolicy: 'no-referrer',
         body: JSON.stringify({ model: c.modello, messages: [{ role: 'system', content: sistema }, ...storia], tools: API.strumenti() }) });
       if (!r.ok) throw new Error('il servizio ha risposto ' + r.status + ' ' + (await r.text()).slice(0, 200));
