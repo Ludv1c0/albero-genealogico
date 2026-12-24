@@ -144,6 +144,7 @@ scuroSistema.addEventListener('change', () => applicaTema(TEMA));
 function dlgGuida() {
   const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
   dlg('Come si usa', t('Muoversi nell\'albero', [
+    ['Assistente ✨', '<b>＋</b> nuova chat, <b>🕘</b> conversazioni precedenti (le ultime 10, solo in questo browser), <b>⚙</b> impostazioni con <b>elenco dei modelli</b>'],
     ['Unisci database', 'unisce anche database <b>di persone diverse</b>: ti propone <b>chi corrisponde a chi</b> con una percentuale, confermi un aggancio e i parenti seguono. Sui dati diversi scegli tu o attivi la <b>scelta automatica</b>. Il valore scartato resta in una nota <b>«prima era…»</b>. Nasce un <b>nuovo file</b>'],
     ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
     ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],

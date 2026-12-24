@@ -172,13 +172,23 @@ collegare e modificare persone ed eventi, annullare. Agisce sull'**albero che ha
 gli stessi comandi del programma; non legge altri file del computer. Le modifiche finiscono nel
 file Gramps quando lo scarichi (o subito, se hai scelto il file per il salvataggio automatico).
 
+**Rete.** Il programma non contatta nessuno finché non usi l'assistente: l'elenco dei modelli viene
+chiesto al servizio quando lo scegli, tocchi il campo del modello o lo hai già impostato.
+
 **Come si usa**
 1. Apri la bolla ✨ e scegli il **servizio**: OpenRouter, OpenAI, Google Gemini, Anthropic
    Claude, Mistral, Ollama, oppure un **indirizzo scritto da te** (compatibile OpenAI).
 2. Segui «**Richiedi qui la chiave API**»: accedi, crea la chiave e copiala. Con
    [OpenRouter](https://openrouter.ai/settings/keys) una sola chiave dà accesso a molti modelli.
-3. Scrivi il **nome del modello** (deve saper usare gli strumenti, «tools»).
+3. **Scegli il modello dall'elenco** (chiesto al servizio: OpenRouter lo mostra subito, gli altri
+   dopo che hai inserito la chiave) oppure scrivine il nome. Serve un modello che sappia usare gli
+   strumenti («tools»): OpenRouter permette di filtrarli, negli altri elenchi non è garantito.
 4. Accetta l'avviso e chiedi, per esempio: «chi manca tra i bisnonni?».
+
+**Conversazioni.** **＋** apre una nuova chat, **🕘** riprende le precedenti: si conservano le
+**ultime 10**, solo nel tuo browser (contengono dati dell'albero: su un computer condiviso
+cancellale). **⚙** apre le impostazioni e «**← Torna alla chat**» ti riporta indietro. Chiave e modello
+sono ricordati **per ogni servizio**, così puoi passare dall'uno all'altro senza riscriverli.
 
 Ogni modifica proposta va approvata (salvo tu scelga il contrario); le cancellazioni sempre.
 

@@ -101,6 +101,7 @@
     const veroFetch = window.fetch, chiamate = [];
     let passo = 0;
     window.fetch = async (url, o) => {
+      if (/\/models/.test(url)) return new Response('{"data":[]}', { status: 200 });
       chiamate.push({ url, o });
       const m = passo++ === 0 ? { role: 'assistant', content: null, tool_calls: [{ id: 't1', type: 'function', function: { name: 'aggiungi_nota', arguments: JSON.stringify({ id: base, testo: 'scritta dalla AI' }) } }] } : { role: 'assistant', content: 'Fatto <img src=x onerror=alert(1)>' };
       return new Response(JSON.stringify({ choices: [{ message: m }] }), { status: 200 });
@@ -165,6 +166,7 @@
     // ---- impostazioni dell'assistente: servizi preimpostati
     {
       localStorage.removeItem('albero-ai'); sessionStorage.removeItem('albero-ai');
+      const rete = window.fetch; window.fetch = async () => new Response('{"data":[]}', { status: 200 });
       const aip = document.getElementById('aip'); aip.hidden = true; AI.apri();
       const sel = document.getElementById('aiserv'), url = document.getElementById('aiurl'), testo = () => aip.textContent;
       t('OpenRouter preselezionato con il link per la chiave', sel.value === 'openrouter' && url.value === 'https://openrouter.ai/api/v1' && !!aip.querySelector('a[href="https://openrouter.ai/settings/keys"]') && /Richiedi qui la chiave API/.test(testo()));
@@ -174,7 +176,60 @@
       t('ogni servizio imposta il suo indirizzo', !sbagliati.length, sbagliati);
       sel.value = 'altro'; sel.onchange(); url.value = 'https://mio.esempio/v1'; url.oninput();
       t('indirizzo libero accettato', sel.value === 'altro' && url.value === 'https://mio.esempio/v1');
-      aip.hidden = true;
+      aip.hidden = true; window.fetch = rete;
+    }
+
+    // ---- modelli in elenco, chiave che resta, storico delle conversazioni
+    {
+      localStorage.removeItem('albero-ai'); localStorage.removeItem('albero-ai-chat'); AI.azzera();
+      const vero = window.fetch, chieste = [];
+      window.fetch = async (url, o) => {
+        chieste.push({ url, o });
+        if (/\/models/.test(url)) return new Response(JSON.stringify({ data: /openrouter/.test(url)
+          ? [{ id: 'aa/con-strumenti', supported_parameters: ['tools'] }, { id: 'aa/senza', supported_parameters: [] }, { id: 'bb/x:free', supported_parameters: ['tools'] }]
+          : [{ id: 'models/uno' }, { id: 'text-embedding-9' }, { id: 'due' }] }), { status: 200 });
+        const q = JSON.parse(o.body).messages.filter(m => m.role === 'user').at(-1).content;
+        return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'risposta a ' + q } }] }), { status: 200 });
+      };
+      const aip = document.getElementById('aip'), $id = i => document.getElementById(i), un = () => new Promise(r => setTimeout(r, 150));
+      const scegli = v => { $id('aiserv').value = v; $id('aiserv').onchange(); };
+      const voci = () => [...$id('aisel').options].map(o => o.value).filter(Boolean);
+      aip.hidden = true; AI.apri(); await un();
+      t('aprire l\'assistente la prima volta non contatta nessuno', !chieste.length, chieste.map(c => c.url));
+      $id('aimod').click(); await un();
+      t('elenco modelli di OpenRouter: solo con strumenti', voci().join() === 'aa/con-strumenti', voci());
+      $id('aisel').value = 'aa/con-strumenti'; $id('aisel').onchange();
+      t('scelta dall\'elenco compila il modello', $id('aimod').value === 'aa/con-strumenti');
+      t('senza impostazioni salvate non c\'è «Torna alla chat»', !$id('aiback'));
+      $id('aikey').value = 'chiave-A'; $id('aiok').checked = true; $id('aisave').click();
+      $id('aiset').click(); await un();
+      t('riaprendo le impostazioni la chiave c\'è ancora', $id('aikey').value === 'chiave-A' && $id('aimod').value === 'aa/con-strumenti' && $id('aiok').checked);
+      scegli('openai'); await un();
+      t('un altro servizio non riceve la chiave di prima', $id('aikey').value === '' && !chieste.some(c => /openai\.com/.test(c.url) && (c.o.headers.Authorization || '').includes('chiave-A')));
+      $id('aikey').value = 'chiave-B'; $id('aikey').onchange(); await un();
+      t('con la chiave arriva l\'elenco, senza i non adatti', voci().join() === 'due,uno', voci());
+      $id('aimod').value = 'uno'; $id('aiok').checked = true; $id('aisave').click(); $id('aiset').click(); await un();
+      scegli('openrouter'); await un();
+      t('tornando al primo servizio si ritrovano chiave e modello', $id('aikey').value === 'chiave-A' && $id('aimod').value === 'aa/con-strumenti');
+      $id('aiback').click();
+      t('«Torna alla chat» non salva né perde nulla', !!$id('aiin') && JSON.parse(localStorage.getItem('albero-ai')).chiave === 'chiave-B');
+      const scrivi = async q => { $id('aiin').value = q; $id('aif').requestSubmit(); await un(); };
+      for (let i = 1; i <= 12; i++) { $id('ainew').click(); await scrivi('domanda ' + i); }
+      let lista = JSON.parse(localStorage.getItem('albero-ai-chat'));
+      t('si conservano le ultime 10 conversazioni', lista.length === 10 && lista[0].titolo === 'domanda 12' && lista[9].titolo === 'domanda 3', lista.map(x => x.titolo));
+      $id('ainew').click(); t('nuova chat vuota', !/domanda/.test($id('ailog').textContent));
+      $id('aistor').click(); t('storico visibile', aip.querySelectorAll('[data-chat]').length === 10);
+      aip.querySelectorAll('[data-chat]')[4].click();
+      t('si riapre una conversazione', /domanda 8/.test($id('ailog').textContent) && /risposta a domanda 8/.test($id('ailog').textContent));
+      await scrivi('ancora'); lista = JSON.parse(localStorage.getItem('albero-ai-chat'));
+      t('e si continua da lì', lista.length === 10 && lista[0].titolo === 'domanda 8' && lista[0].messaggi.length === 4, lista[0]);
+      t('nello storico non c\'è la chiave', !localStorage.getItem('albero-ai-chat').includes('chiave-'));
+      AI.azzera(); aip.hidden = true; AI.apri();
+      t('cambiando albero la chat riparte vuota, lo storico resta', !/ancora/.test($id('ailog').textContent) && JSON.parse(localStorage.getItem('albero-ai-chat')).length === 10);
+      $id('aistor').click(); aip.querySelector('[data-via]').click(); t('si cancella una conversazione', aip.querySelectorAll('[data-chat]').length === 9);
+      $id('aiback').click(); $id('aiset').click(); await un(); $id('aidel').click(); await un();
+      t('«Cancella chiave» toglie solo quella del servizio mostrato', !localStorage.getItem('albero-ai').includes('chiave-B') && localStorage.getItem('albero-ai').includes('chiave-A'), localStorage.getItem('albero-ai'));
+      window.fetch = vero; localStorage.removeItem('albero-ai'); localStorage.removeItem('albero-ai-chat'); AI.azzera();
     }
 
     // ---- pacchetto .gpkg: i media restano

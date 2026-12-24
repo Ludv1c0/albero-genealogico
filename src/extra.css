@@ -266,3 +266,12 @@ h2{font-size:18px}
 .un-conf.fatto{border-left:4px solid var(--gold)}
 .un-mano{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0}
 .un-mano label{display:block;margin:8px 0}.un-mano input{display:block;width:100%;max-width:460px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+/* assistente: modelli e storico */
+.aimodelli{display:flex;flex-direction:column;gap:4px}.aimodelli .note{margin:0}.aimodelli .linkino{align-self:flex-start}
+.aib.form select[hidden],.aib.form input[hidden]{display:none}
+.aib>.btn{flex:none;align-self:flex-start}
+.aivoce{display:flex;border:1px solid var(--line);border-radius:12px;flex:none;overflow:hidden}
+.aivoce.attiva{border-color:var(--gold)}
+.aivoce button{border:0;background:none;color:var(--ink);font:inherit;padding:8px 11px;cursor:pointer}
+.aivoce button:first-child{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
+.aivoce small{display:block;color:var(--mute)}
