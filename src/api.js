@@ -177,7 +177,7 @@ comando('modifica_xml', 'Sostituisce l\'XML di una persona. Solo se non c\'è un
 comando('ripeti', 'Ripete la modifica appena annullata.', obj({}), () => { const l = G.ripeti(); aggiorna(); return { ripetuta: l }; }, { scrive: true });
 
 // ---- schermo
-comando('cambia_vista', 'Apre una scheda del programma.', obj({ vista: S('', { enum: ['nuclei','antenati','fan','discendenti','tutto','liste','rami','rel','calc','life','map','story','unisci'] }) }, ['vista']), a => { setView(a.vista); return { ok: true }; });
+comando('cambia_vista', 'Apre una scheda del programma.', obj({ vista: S('', { enum: ['nuclei','antenati','fan','discendenti','tutto','liste','rami','rel','calc','life','map','story','unisci','stampe'] }) }, ['vista']), a => { setView(a.vista); return { ok: true }; });
 comando('opzioni_albero', 'Opzioni delle viste ad albero.', obj({ generazioni: N('2,3,4,5,6,8,12 oppure 40 = tutte'), colora_rami: { type: 'boolean' }, caselle_vuote: S('', { enum: ['diretti','tutti','no'] }) }), a => {
   if (a.generazioni) OPZ.generazioni = [2, 3, 4, 5, 6, 8, 12, 40].find(x => x >= a.generazioni) || 40;
   if (typeof a.colora_rami === 'boolean') OPZ.colori = a.colora_rami;
@@ -209,6 +209,16 @@ comando('unione_esegui', 'Crea il database unito (file nuovo) con le scelte fatt
   const r = anteprimaUnione(), aperte = r.conflitti.filter(c => !c.scelta).length + daDecidere(r).length;
   if (aperte) throw new Error('Mancano ' + aperte + ' risposte: usa unione_stato.');
   await eseguiUnione(true); return { ok: true };
+}, C_);
+
+const STIPI = ['albero','costellazione','ventaglio','attestato','nozze','vita'], STEMI = ['pergamena','botanico','notte','miniatura','araldico','neon','progetto','china'];
+comando('crea_stampa', 'Compone e mostra una stampa artistica (decorativa) nella scheda Stampe d\'arte. Temi: pergamena, botanico, notte (classici), miniatura, araldico (medievali), neon, progetto (futuristici), china (bianco e nero).', obj({ tipo: S('', { enum: STIPI }), tema: S('', { enum: STEMI }), id: S('persona'), titolo: S(''), dedica: S(''), generazioni: N('2-5') }, ['tipo']), a => {
+  if (a.id) serve(a.id);
+  STAMPE.imposta(a); setView('stampe'); return { mostrata: a.tipo, tema: STAMPE.OP.tema };
+});
+comando('scarica_stampa', 'Scarica (png o svg) o manda in stampa la stampa mostrata.', obj({ formato: S('', { enum: ['png','svg','stampa'] }) }, ['formato']), async a => {
+  if (a.formato === 'svg') STAMPE.scaricaStampaSvg(); else if (a.formato === 'png') await STAMPE.scaricaStampaPng(); else STAMPE.stampa();
+  return { ok: true };
 }, C_);
 
 function chiama(nome, args) {

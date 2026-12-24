@@ -51,5 +51,9 @@ try {
   await foto('15-telegram');
   await val(`chiudiDlg();document.querySelector('#side .ricerca').open=true;document.querySelector('#side .ricerca').scrollIntoView({block:'start'});setBanner('');1`);
   await foto('16-ricerche');
+  for (const [f, o] of [['17-stampa-medievale', "tipo:'albero',tema:'miniatura'"], ['18-stampa-futuro', "tipo:'costellazione',tema:'neon'"]]) {
+    await val(`STAMPE.imposta({${o}});setView('stampe');setBanner('');document.querySelector('#stanteprima').scrollIntoView({block:'start'});1`);
+    await foto(f);
+  }
   ws.close(); console.log('ok');
 } finally { chrome.kill(); }

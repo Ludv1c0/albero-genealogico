@@ -39,10 +39,10 @@ function render() {
   }
   const albero = VISTE_ALBERO.includes(VIEW);
   main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
-  $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci');
+  $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci' || VIEW === 'stampe');
   if (deselezionato()) SCHEDA_APERTA = false;
   $('#side').classList.toggle('aperta', SCHEDA_APERTA);
-  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami, unisci: viewUnisci }[VIEW];
+  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami, unisci: viewUnisci, stampe: STAMPE.vistaHtml }[VIEW];
   const scroll = main.querySelector('.scroll'), sc = scroll ? scroll.scrollTop : 0;
   main.innerHTML = v();
   $('#side').innerHTML = sidePanel();
@@ -52,6 +52,7 @@ function render() {
   if (VIEW === 'rel') afterRelazioni();
   if (VIEW === 'liste') afterElenchi();
   if (VIEW === 'unisci') afterUnisci();
+  if (VIEW === 'stampe') STAMPE.collega();
   if (sc && main.querySelector('.scroll')) main.querySelector('.scroll').scrollTop = sc;
 }
 function setView(v) { VIEW = v; if (VISTE_ALBERO.includes(v)) { VB = null; ULTIMA_CHIAVE = ''; } render(); window.scrollTo({ top: 0 }); }

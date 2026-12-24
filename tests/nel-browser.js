@@ -359,6 +359,25 @@
       t('unione senza file: lo spiega', /Nessun file/.test(api('unione_stato').nota));
     }
 
+    // ---- stampe d'arte: ogni tipo in ogni tema e' un SVG valido, senza buchi
+    {
+      await Albero.carica(bytes(DATI).buffer, 'prova.gramps'); chiudiDlg();
+      const guaste = [];
+      for (const tipo of Object.keys(STAMPE.TIPI)) for (const tema of Object.keys(STAMPE.TEMI)) {
+        api('crea_stampa', { tipo, tema, dedica: 'a <b> & "c"' });
+        const svg = STAMPE.disegna().svg;
+        if (new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror') || /NaN|undefined|Infinity/.test(svg.replace(/base64,[^)]*/g, ''))) guaste.push(tipo + '/' + tema);
+      }
+      t('tutte le stampe sono valide', !guaste.length, guaste);
+      api('crea_stampa', { tipo: 'attestato', tema: 'miniatura' });
+      t('l\'attestato dice che è decorativo', /senza alcun valore legale/.test(STAMPE.disegna().svg));
+      t('la scheda mostra l\'anteprima', VIEW === 'stampe' && !!document.querySelector('#stanteprima svg'));
+      const png = await STAMPE.png(); t('esporta in PNG', png.blob.size > 20000 && /\.png$/.test(png.nome), png.blob.size);
+      api('crea_stampa', { tipo: 'vita', tema: 'pergamena' }); t('corsivo incorporato nell\'immagine', /@font-face\{font-family:'Dancing Script'/.test(STAMPE.disegna().svg));
+      t('scaricare chiede conferma', Albero.elenco().find(x => x.nome === 'scarica_stampa').conferma);
+      setView('nuclei');
+    }
+
     // ---- pacchetto .gpkg: i media restano
     await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');
     api('nuova_persona', { dati: nuova('NelPacchetto', 'M') });

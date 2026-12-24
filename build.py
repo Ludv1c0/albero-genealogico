@@ -8,7 +8,15 @@ src = radice / 'src'
 leggi = lambda n: (src / n).read_text(encoding='utf-8')
 
 css = '\n'.join(leggi(n) for n in ['base.css', 'viste.css', 'extra.css'])
-js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'menu.js', 'unione.js', 'unisci.js', 'telegram.js', 'file.js'])
+js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'menu.js', 'unione.js', 'unisci.js', 'telegram.js', 'stampe.js', 'file.js'])
+# caratteri liberi (licenza OFL) incorporati per le stampe d'arte: il nome del file da' la famiglia
+import base64
+NOMI = {'DancingScript': 'Dancing Script', 'UnifrakturMaguntia': 'UnifrakturMaguntia', 'UncialAntiqua': 'Uncial Antiqua', 'Orbitron': 'Orbitron'}
+car = {}
+for f in sorted((src / 'caratteri').glob('*.ttf')):
+    car[NOMI[f.name.split('-')[0]]] = base64.b64encode(f.read_bytes()).decode()
+import json
+js = 'const CARATTERI = ' + json.dumps(car) + ';\n' + js
 assert '</script' not in js.lower()
 html = leggi('pagina.html').replace('/*CSS*/', css).replace('/*JS*/', "'use strict';\n" + js)
 (radice / 'albero-genealogico.html').write_text(html, encoding='utf-8')

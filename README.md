@@ -58,6 +58,18 @@ aiuto, non una garanzia.**
 | ![Telegram](docs/img/15-telegram.png) Telegram | ![Ricerche online](docs/img/16-ricerche.png) Ricerche online |
 |---|---|
 
+## Stampe d'arte
+
+Nella scheda **Stampe d'arte**: albero illustrato, costellazione di famiglia, ventaglio d'autore,
+attestato di famiglia, ricordo di nozze, pergamena della vita. Tre stili (**classico**, **medievale**,
+**futuristico**) e il bianco e nero; titolo e dedica liberi. Si stampano (o si salvano in PDF) e si
+scaricano in **PNG** o **SVG**. Vengono creati sul tuo computer. Attestati e ricordi sono
+**decorativi, senza alcun valore legale**. Con uno stile medievale o futuristico i caratteri dei
+titoli possono cambiare un poco da un computer all'altro. Corsivo: *Dancing Script* (licenza OFL).
+
+| ![Albero medievale](docs/img/17-stampa-medievale.png) | ![Costellazione futuristica](docs/img/18-stampa-futuro.png) |
+|---|---|
+
 ## Le viste
 - **Nuclei familiari**: antenati, fratelli, cugini e discendenti, con le coppie affiancate.
 - **Antenati**: tavola orizzontale da sinistra a destra. **Ventaglio**: a raggiera.

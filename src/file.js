@@ -146,6 +146,7 @@ function dlgGuida() {
   dlg('Come si usa', t('Muoversi nell\'albero', [
     ['Assistente ✨', '<b>＋</b> nuova chat, <b>🕘</b> conversazioni precedenti (le ultime 10, solo in questo browser), <b>⚙</b> impostazioni con <b>elenco dei modelli</b>'],
     ['Telegram', 'con un <b>tuo bot</b> e un <b>chat id</b>: <b>backup a ogni modifica</b> e pulsante <b>«Recupera l\'ultimo file»</b>. I dati vanno sui server di Telegram'],
+    ['Stampe d\'arte', 'alberi illustrati, costellazioni, attestati <b>decorativi</b> in stile classico, medievale o futuristico: <b>stampa</b>, PNG o SVG.'],
     ['Unisci database', 'unisce anche database <b>di persone diverse</b>: ti propone <b>chi corrisponde a chi</b> con una percentuale, confermi un aggancio e i parenti seguono. Sui dati diversi scegli tu o attivi la <b>scelta automatica</b>. Il valore scartato resta in una nota <b>«prima era…»</b>. Nasce un <b>nuovo file</b>'],
     ['Colora i rami', '<b>attivo di partenza</b>: linee spesse e colorate seguono <b>ascendenti e discendenti</b> di chi hai selezionato; collegamenti che si incrociano hanno <b>colori diversi</b>. Si toglie dalla casella sopra l\'albero'],
     ['Tasto destro', '<b>cambia la parentela</b> di chiunque, senza selezionarlo prima (sul telefono: <b>tieni premuto</b>)'],
@@ -213,7 +214,7 @@ function mostraApp() {
   AI.azzera(); $('#aib0').hidden = false;
   ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
   $('#nomefile').textContent = G.S.nomeFile;
-  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione(); TG.azzera();
+  SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione(); TG.azzera(); STAMPE.azzera();
   aggiorna(); statoSalvataggio();
 }
 async function apriFile(f, scrivibile) {

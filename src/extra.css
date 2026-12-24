@@ -286,3 +286,22 @@ h2{font-size:18px}
 @media (max-height:500px){.person .fissa{position:static}}
 .ricerca form{margin:0}
 .ricerca form button.linkino{font:inherit;font-weight:600;color:var(--m);background:none;border:0;padding:0;margin:0;text-decoration:underline;cursor:pointer}
+
+/* stampe d'arte */
+.stampe{padding:4px 2px 40px}
+.tessere{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:10px 0}
+.tessera{font:inherit;text-align:left;border:1px solid var(--l,#8884);background:transparent;color:inherit;border-radius:12px;padding:10px 12px;cursor:pointer}
+.tessera small{display:block;opacity:.65;margin-top:3px}
+.tessera.on{border-color:var(--m);box-shadow:0 0 0 2px var(--m)}
+.stbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.stbar label{display:flex;gap:6px;align-items:center}
+.stbar select{max-width:240px}
+.stbar input{min-width:190px}
+#stanteprima svg{display:block;width:100%;height:auto;max-height:82vh;margin:8px auto;border-radius:6px;box-shadow:0 8px 30px #0006}
+#foglioStampa{display:none}
+@media print{
+  body>*:not(#foglioStampa){display:none!important}
+  body{background:#fff!important;margin:0}
+  #foglioStampa{display:block}
+  #foglioStampa svg{width:100%;height:auto;max-height:96vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
