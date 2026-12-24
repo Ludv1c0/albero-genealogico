@@ -170,6 +170,7 @@ function impostazioni() {
   $('#aidel').onclick = () => {
     const u = pulito(), t = salvati(c);
     delete t[u];
+    try { localStorage.removeItem(KS); } catch (e) {}
     scordaConfig();
     if (Object.keys(t).length) salvaConfig({ url: c.url === u ? '' : c.url, modello: c.url === u ? '' : c.modello, chiave: c.url === u ? '' : c.chiave, soloScheda: c.soloScheda, altri: t });
     impostazioni();
@@ -201,12 +202,16 @@ function storico() {
   if ($('#aivia')) $('#aivia').onclick = () => { if (!confirm('Cancellare tutte le conversazioni salvate?')) return; passaA(null); scriviChat([]); storico(); };
 }
 
+// consenso: di partenza si chiede; «libero» solo se scelto. Eliminazioni e invii chiedono comunque.
+const KS = 'albero-ai-consenso';
+const consenso = () => { try { return localStorage.getItem(KS) === 'libero' ? 'libero' : 'chiedi'; } catch (e) { return 'chiedi'; } };
 function chat() {
-  pannello().innerHTML = `<div class="aih"><b>Assistente</b><button id="ainew" aria-label="Nuova chat" title="Nuova chat">＋</button><button id="aistor" aria-label="Conversazioni precedenti" title="Conversazioni precedenti">🕘</button><button id="aiset" aria-label="Impostazioni" title="Impostazioni">⚙</button><button id="aix" aria-label="Chiudi">×</button></div>
+  pannello().innerHTML = `<div class="aih"><b>Assistente</b><button id="ainew" aria-label="Nuova chat" title="Nuova chat">＋</button><button id="aistor" aria-label="Conversazioni precedenti" title="Conversazioni precedenti"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3.5 2"/></svg></button><button id="aiset" aria-label="Impostazioni" title="Impostazioni">⚙</button><button id="aix" aria-label="Chiudi">×</button></div>
   <div class="aib" id="ailog"></div>
-  <label class="chk aiauto"><input type="checkbox" id="aisubito"> Applica le modifiche senza chiedere</label>
-  <form id="aif"><textarea id="aiin" rows="2" placeholder="Es. «chi manca tra i bisnonni?»" aria-label="Messaggio"></textarea><button class="btn primary">Invia</button></form>`;
+  <label class="chk aiauto">Modifiche dell'assistente <select id="aicons"><option value="chiedi">Chiedi il mio consenso</option><option value="libero"${consenso() === 'libero' ? ' selected' : ''}>Agisci senza chiedere</option></select></label>
+  <form id="aif"><textarea id="aiin" rows="2" placeholder="Es. «chi manca tra i bisnonni?»" aria-label="Messaggio"></textarea><button class="btn primary invia" aria-label="Invia" title="Invia il messaggio"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M21.5 2.5 2.5 10l7.5 3.5L14 21.500ZM10 13.500 21.5 2.5"/></svg></button></form>`;
   $('#aix').onclick = apri;
+  $('#aicons').onchange = () => { try { $('#aicons').value === 'libero' ? localStorage.setItem(KS, 'libero') : localStorage.removeItem(KS); } catch (e) { /* vale finché resta aperta */ } };
   $('#aiset').onclick = impostazioni;
   $('#aistor').onclick = storico;
   $('#ainew').onclick = () => { passaA(null); chat(); $('#aiin').focus(); };
@@ -221,12 +226,17 @@ function riga(classe, testo) {
   log.appendChild(d); log.scrollTop = log.scrollHeight;
   return d;
 }
+function rispostaAI(testo) {
+  const d = riga('ai', ''); if (!d) return;
+  markdown(d, testo); const log = $('#ailog'); log.scrollTop = log.scrollHeight;
+}
 function disegnaStoria() {
   riga('ai', 'Posso cercare nell\'albero, spiegare parentele, trovare buchi e aggiungere o collegare persone. Ogni modifica si può annullare.');
   const v = leggiChat().find(x => x.id === chatId);
   if (v && v.file && G.aperto() && v.file !== G.S.nomeFile) riga('nota', 'Conversazione iniziata su «' + v.file + '»: persone e identificativi possono non corrispondere al file aperto ora.');
   for (const m of storia) {
-    if (m.content && (m.role === 'user' || m.role === 'assistant')) riga(m.role === 'user' ? 'io' : 'ai', m.content);
+    if (m.content && m.role === 'user') riga('io', m.content);
+    if (m.content && m.role === 'assistant') rispostaAI(m.content);
     for (const tc of m.tool_calls || []) riga('nota', '· ' + tc.function.name.replace(/_/g, ' '));
   }
 }
@@ -254,7 +264,7 @@ async function eseguiStrumento(tc, mio) {
   try {
     const args = JSON.parse(tc.function.arguments || '{}'), c = API.comando(nome);
     if (!c) throw new Error('Comando sconosciuto.');
-    if (c.conferma || (c.scrive && (c.distruttivo || !($('#aisubito') && $('#aisubito').checked)))) {
+    if (c.conferma || (c.scrive && (c.distruttivo || !($('#aicons') ? $('#aicons').value === 'libero' : consenso() === 'libero')))) {
       if (!await chiediConferma(nome, args)) return { rifiutato: 'L\'utente non ha approvato la modifica.' };
     }
     if (mio !== giro) return { annullato: true };
@@ -291,7 +301,7 @@ async function invia() {
       const m = (await r.json()).choices[0].message;
       if (mio !== giro) return;
       storia.push(m);
-      if (m.content) riga('ai', m.content);
+      if (m.content) rispostaAI(m.content);
       if (!m.tool_calls || !m.tool_calls.length) { ricorda(); break; }
       for (const tc of m.tool_calls) {
         const esito = await eseguiStrumento(tc, mio);

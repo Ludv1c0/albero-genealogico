@@ -48,17 +48,16 @@
   <header class="top">
     <div class="brand"><b>Albero genealogico</b><span id="nomefile"></span></div>
     <div class="search"><input id="q" type="search" placeholder="Cerca una persona…" autocomplete="off" aria-label="Cerca una persona"><div id="qdrop" class="drop" hidden></div></div>
-    <button class="btn" id="principale" title="Cambia la persona principale dell'albero">★</button>
+    <div class="primo"><button class="btn" id="principale" title="Cambia la persona principale dell'albero">★</button><button class="btn freccia" id="undo" title="Annulla (Ctrl/Cmd+Z)" aria-label="Annulla"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1"/></svg></button><button class="btn freccia" id="redo" title="Ripeti" aria-label="Ripeti"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0-6 6v1"/></svg></button></div>
     <div class="stats" id="stats"></div>
     <div class="tools">
       <span class="stato" id="stato"></span>
-      <button class="btn" id="undo" title="Annulla (Ctrl/Cmd+Z)">↶</button>
-      <button class="btn" id="redo" title="Ripeti">↷</button>
       <button class="btn primary" id="scarica" title="Ctrl/Cmd+S">⬇ Scarica</button>
       <button class="btn" id="auto"></button>
       <button class="btn" id="tema"></button>
       <button class="btn" id="tg" title="Backup automatico su Telegram">Telegram</button>
-      <button class="btn primary" id="tgsalvaora" hidden>Salva</button>
+      <button class="btn secondario" id="tgsalvaora" hidden>Salva</button>
+      <button class="btn" id="impostazioni" title="Impostazioni">⚙</button>
       <button class="btn" id="guida" title="Come si usa">? Guida</button>
       <select class="lingue mini" aria-label="Lingua / Language"></select>
       <button class="btn" id="chiudi">Chiudi</button>
@@ -66,11 +65,12 @@
   </header>
   <div class="avvisoauto" id="avvisoauto"></div>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Viste">
+    <button role="tab" data-v="tutto">Albero completo</button>
     <button role="tab" data-v="nuclei">Nuclei familiari</button>
     <button role="tab" data-v="antenati">Antenati</button>
     <button role="tab" data-v="fan">Ventaglio</button>
     <button role="tab" data-v="discendenti">Discendenti</button>
-    <button role="tab" data-v="tutto">Albero completo</button>
+    <button role="tab" data-v="tempo">La famiglia nel tempo</button>
     <button role="tab" data-v="misura">Vista su misura</button>
     <button role="tab" data-v="liste">Elenchi e ricerca</button>
     <button role="tab" data-v="rami">Rami</button>
@@ -81,6 +81,8 @@
     <button role="tab" data-v="story">Storie</button>
     <button role="tab" data-v="unisci">Unisci database</button>
     <button role="tab" data-v="stampe">Stampe d'arte</button>
+    <select id="vistesel" aria-label="Vista"></select>
+    <button type="button" id="piegaviste" aria-label="Elenco delle viste">▴</button>
   </nav>
   <div id="banner" class="banner" role="status" hidden></div>
   <div class="layout">

@@ -114,6 +114,7 @@
     t('chiave nella memoria del browser', (localStorage.getItem('albero-ai') || '').includes('chiave-di-prova-123'));
     document.getElementById('aiin').value = 'aggiungi una nota'; document.getElementById('aif').requestSubmit();
     await new Promise(r => setTimeout(r, 300));
+    t('assistente: di partenza chiede il consenso, si può togliere', document.getElementById('aicons').value === 'chiedi' && [...document.getElementById('aicons').options].some(o => o.value === 'libero'));
     const conf = document.querySelector('.msg.conferma button'); t('la modifica AI chiede conferma', !!conf && DB.people[base].note.length === note0);
     conf.click(); await new Promise(r => setTimeout(r, 300));
     t('modifica AI applicata', DB.people[base].note.length === note0 + 1);
@@ -607,6 +608,159 @@
       const riletto = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
       t('il file con quattro genitori si rilegge', riletto.doc.getElementsByTagName('childof').length >= 2);
       await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- ogni campo è un passo di annulla, suggerimenti, vista ricordata, consenso
+      const tenuto = G.xml();
+      const prima = localStorage.getItem('albero-vista'); localStorage.removeItem('albero-vista');
+      t('di partenza: albero completo, primo in elenco', vistaRicordata() === 'tutto' && document.querySelector('#tabs button').dataset.v === 'tutto');
+      document.querySelector('[data-v="fan"]').click();
+      t('la vista scelta si ricorda', vistaRicordata() === 'fan');
+      prima ? localStorage.setItem('albero-vista', prima) : localStorage.removeItem('albero-vista');
+      const passa = e => { e.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); return e.title; };
+      const senza = [...document.querySelectorAll('#tabs button, header.top button')].filter(b => !b.hidden && !passa(b));
+      t('ogni vista e comando in alto ha la spiegazione', !senza.length, senza.map(b => b.id || b.textContent).join());
+      t('le frecce stanno accanto alla stellina', document.getElementById('undo').parentElement === document.getElementById('principale').parentElement && !!document.querySelector('#undo svg'));
+      const n0 = G.S.undo.length, chi = () => DB.people[ME];
+      dlgPersona(ME, 'base');
+      const scrivi = (id, v) => { const c = document.getElementById(id); c.value = v; c.dispatchEvent(new Event('change', { bubbles: true })); };
+      const nome0 = chi().n, cogn0 = chi().s;
+      scrivi('n', 'Primo'); scrivi('s', 'Secondo'); scrivi('ti', 'Dott.');
+      t('ogni campo cambiato si salva subito, un passo ciascuno', chi().n === 'Primo' && chi().s === 'Secondo' && G.S.undo.length === n0 + 3, G.S.undo.length - n0);
+      chiudiDlg();
+      document.getElementById('undo').click(); document.getElementById('undo').click(); document.getElementById('undo').click();
+      t('le frecce tornano indietro un campo alla volta', chi().n === nome0 && chi().s === cogn0);
+      document.getElementById('redo').click();
+      t('e rifanno', chi().n === 'Primo' && chi().s === cogn0);
+      for (let i = 0; i < 35; i++) api('aggiungi_nota', { id: ME, testo: 'passo ' + i });
+      for (let i = 0; i < 30; i++) document.getElementById('undo').click();
+      t('almeno 30 passi indietro', chi().note.filter(n => /^passo/.test(n.testo)).length === 5);
+      await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- date di inizio e fine, scioglimento dei legami
+      const tenuto = G.xml();
+      let a1, a2, f1, f2;
+      G.tx('x', () => { a1 = G.op.creaPersona({ n: 'Uno', g: 'F' }); a2 = G.op.creaPersona({ n: 'Due', g: 'M' }); f1 = G.op.creaPersona({ n: 'FiglioUno', g: 'U' }); f2 = G.op.creaPersona({ n: 'FiglioDue', g: 'U' }); }); aggiorna();
+      api('aggiungi_parente', { id: a1, legame: 'partner', altro_id: a2 });
+      for (const c of [f1, f2]) { api('aggiungi_genitore', { id: c, altro_id: a1, tipo_genitore: 'Birth' }); api('aggiungi_genitore', { id: c, altro_id: a2, tipo_genitore: 'Adopted', con: a1 }); }
+      const fam = () => DB.people[a1].fs.find(x => DB.families[x].f === a2 || DB.families[x].m === a2);
+      select(a1); dlgAggiungi(a1);
+      const bottoni = () => [...document.querySelectorAll('#dlg [data-sciogli]')];
+      t('nella scheda dei parenti si datano e sciolgono i legami', bottoni().length >= 3, bottoni().length);
+      const scrivi = (id, v) => { const c = document.getElementById(id); c.value = v; c.dispatchEvent(new Event('change', { bubbles: true })); };
+      bottoni().find(b => b.dataset.sciogli.startsWith('partner')).click();
+      scrivi('iy', '1990'); document.getElementById('finita').click(); scrivi('fy', '2001'); document.getElementById('ok').click();
+      const evd = () => DB.families[fam()].evd;
+      t('relazione con data di inizio e di fine', evd().length === 2 && evd().some(e => e.y === 1990) && evd().some(e => e.y === 2001), evd().map(e => e.tipo + e.y).join());
+      chiudiDlg(); dlgSciogli(f1, 'genitore', a2);
+      scrivi('py', '1995'); scrivi('py2', '2005'); document.getElementById('ok').click();
+      t('legame adottivo datato da … a', DB.people[f1].ev.some(e => e.tipo === 'Parental Link'));
+      chiudiDlg(); dlgSciogli(f1, 'genitore', a2);
+      document.getElementById('taglia').click(); [...document.querySelectorAll('#dlg .btn')].find(b => b.textContent === 'Cancella il legame').click();
+      t('genitore tolto a un figlio solo: fratello e coppia restano', !parentsOf(f1).includes(a2) && parentsOf(f1).includes(a1) && parentsOf(f2).includes(a2) && spousesOf(a1).includes(a2), parentsOf(f1).length + ' ' + parentsOf(f2).length);
+      chiudiDlg(); api('aggiungi_parente', { id: a1, legame: 'partner', nuova: nuova('Tre', 'F') });
+      const tre = spousesOf(a1).find(x => DB.people[x].n === 'Tre'), ft = DB.people[a1].fs.find(x => [DB.families[x].f, DB.families[x].m].includes(tre));
+      dlgSciogli(a1, 'partner', tre, ft);
+      document.getElementById('taglia').click(); [...document.querySelectorAll('#dlg .btn')].find(b => b.textContent === 'Cancella il legame').click();
+      t('legame sbagliato cancellato, le persone restano', !spousesOf(a1).includes(tre) && !!DB.people[tre]);
+      const riletto = await G.leggi(await (await G.esporta()).blob.arrayBuffer());
+      t('date e legami si rileggono dal file', /Relationship End|Divorce/.test(new XMLSerializer().serializeToString(riletto.doc)));
+      chiudiDlg(); await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- la famiglia nel tempo
+      const tenuto = G.xml();
+      let mamma, figlia, matrigna, fam;
+      G.tx('x', () => { mamma = G.op.creaPersona({ n: 'Ada', g: 'F' }); figlia = G.op.creaPersona({ n: 'Bea', g: 'F' }); matrigna = G.op.creaPersona({ n: 'Cloe', g: 'F' }); }); aggiorna();
+      G.tx('n', () => { for (const [i, y] of [[mamma, 1960], [figlia, 1985], [matrigna, 1965]]) G.op.evento('person', i, { tipo: 'Birth', data: { mod: 'esatta', qual: '', y } }); G.op.evento('person', mamma, { tipo: 'Death', data: { mod: 'esatta', qual: '', y: 2010 } }); }); aggiorna();
+      api('aggiungi_genitore', { id: figlia, altro_id: mamma, tipo_genitore: 'Birth' });
+      api('aggiungi_genitore', { id: figlia, altro_id: matrigna, tipo_genitore: 'Stepchild', dal_anno: 1995 });
+      select(figlia); setView('tempo');
+      const d = TEMPO.dati(), lg = (a, b) => d.legami.find(x => x.a === a && x.b === b);
+      t('nel tempo: il legame di nascita compare con la figlia', lg(mamma, figlia) && Math.floor(lg(mamma, figlia).da) === 1985);
+      t('il legame da matrigna nasce dopo, nell\'anno indicato', lg(matrigna, figlia) && Math.floor(lg(matrigna, figlia).da) === 1995, lg(matrigna, figlia) && lg(matrigna, figlia).da);
+      t('nessun legame prima delle persone', d.legami.every(x => x.da >= d.nodi.get(x.a).nato && x.da >= d.nodi.get(x.b).nato));
+      t('chi muore ha la data di spegnimento', Math.floor(d.nodi.get(mamma).morto) === 2010);
+      const barra = document.getElementById('tbarra'); barra.value = 1990; barra.dispatchEvent(new Event('input'));
+      t('la barra sposta nel tempo', Math.floor(TEMPO.stato().T) === 1990 && +document.getElementById('tanno').value === 1990);
+      const an = document.getElementById('tanno'); an.value = 2012; an.dispatchEvent(new Event('change'));
+      t('si sceglie un anno', Math.floor(TEMPO.stato().T) === 2012);
+      const px = () => document.getElementById('tcanvas').toDataURL().length;
+      t('il fotogramma è disegnato', px() > 20000, px());
+      document.getElementById('tplay').click(); await new Promise(r => setTimeout(r, 500)); const andato = TEMPO.stato().T; document.getElementById('tplay').click();
+      t('play e pausa', andato > 2012 && !TEMPO.stato().gira, andato);
+      const video = await Promise.race([TEMPO.esporta({ scarica: false, velocita: 60 }), new Promise(r => setTimeout(() => r('lento'), 20000))]);
+      t('il video si esporta', video && video !== 'lento' && video.size > 5000, video && (video.size + ' ' + video.type));
+      setView('nuclei');
+      await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- nomi lunghi e markdown dell'assistente
+      const tenuto = G.xml();
+      G.tx('x', () => G.op.anagrafica(ME, { g: 'M', n: 'Sebastiano Francesco Salvatore', s: 'Lunghissimocognomecompostosenzaspazi Secondo', titolo: '', suffisso: '', chiamato: '', nick: '' })); aggiorna();
+      select(ME); setView('nuclei'); await new Promise(r => setTimeout(r, 200));
+      const g = document.querySelector(`.card-p[data-p="${ME}"]`), box = g.querySelector('rect.bg').getBBox(), testi = [...g.querySelectorAll('text.nm')];
+      t('i nomi lunghi vanno a capo', testi.length >= 3 && testi.map(x => x.textContent).join(' ').includes('Salvatore'), testi.length);
+      t('e stanno dentro la casella, che si allunga', testi.every(x => { const b = x.getBBox(); return b.x + b.width <= box.width + 1 && b.y + b.height <= box.height - 10; }), box.height);
+      await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+      const d = markdown(document.createElement('div'), '## Titolo\n\n**grasso** e *corsivo*, `codice`, [sito](https://esempio.invalid/a) e https://esempio.invalid/b.\n\n| A | B |\n|---|--:|\n| 1 | **2** |\n\n- uno\n- due\n  - sotto\n\n1. primo\n\n<img src=x onerror=alert(1)> [no](javascript:alert(1)) ![f](https://esempio.invalid/f.png)');
+      const q = s => d.querySelectorAll(s).length;
+      t('markdown: titoli, grassetto, corsivo, codice, liste e tabelle', q('h4') === 1 && q('strong') === 2 && q('em') === 1 && q('code') === 1 && q('table td') === 2 && q('ul li') === 3 && q('ol li') === 1, d.innerHTML.slice(0, 300));
+      t('markdown: collegamenti sicuri', q('a') === 3 && [...d.querySelectorAll('a')].every(a => a.protocol === 'https:' && a.rel.includes('noopener')));
+      t('markdown: nessun HTML o immagine dal modello', !q('img') && !q('[onerror]') && d.textContent.includes('<img'));
+    }
+    {
+      // ---- linea genetica
+      const tenuto = G.xml(), id = {};
+      G.tx('x', () => { for (const k of ['nonno', 'nonna', 'padre', 'zio', 'madre', 'io', 'sorella', 'mezzo', 'altra', 'cugino', 'figlio', 'nipote', 'patrigno']) id[k] = G.op.creaPersona({ n: k, g: 'U' }); }); aggiorna();
+      const gen = (c, g, tipo, con) => api('aggiungi_genitore', { id: id[c], altro_id: id[g], tipo_genitore: tipo || 'Birth', con: con && id[con] });
+      gen('padre', 'nonno'); gen('padre', 'nonna', 'Birth', 'nonno'); gen('zio', 'nonno'); gen('zio', 'nonna', 'Birth', 'nonno');
+      gen('io', 'padre'); gen('io', 'madre', 'Birth', 'padre'); gen('sorella', 'padre'); gen('sorella', 'madre', 'Birth', 'padre');
+      gen('mezzo', 'padre'); gen('mezzo', 'altra', 'Birth', 'padre'); gen('cugino', 'zio'); gen('figlio', 'io'); gen('nipote', 'figlio'); gen('io', 'patrigno', 'Stepchild', 'madre');
+      const q = GEN.calcola(id.io).quota, vale = (k, v) => Math.abs((q.get(id[k]) || 0) - v) < 1e-9;
+      t('DNA: genitori 50%, nonni 25%, fratelli 50%, mezzi 25%', vale('padre', .5) && vale('nonno', .25) && vale('sorella', .5) && vale('mezzo', .25), [...q].length);
+      t('DNA: zii 25%, cugini 12,5%, figli 50%, nipoti 25%', vale('zio', .25) && vale('cugino', .125) && vale('figlio', .5) && vale('nipote', .25));
+      t('DNA: nessuna quota a patrigno e nuovi partner', !q.has(id.patrigno) && !q.has(id.altra));
+      CENTRO = id.io; select(id.io); setView('tutto');
+      const c = () => document.getElementById('gon'), box = k => document.querySelector(`.card-p[data-p="${id[k]}"]`);
+      t('linea genetica: nel pannello, spenta di partenza', c() && !c().checked && !document.getElementById('gpc'));
+      c().click();
+      t('accesa: consanguinei in risalto, gli altri sbiaditi', box('cugino').classList.contains('dna') && box('patrigno').classList.contains('fuoridna') && !document.querySelector('.card-p .quota'));
+      document.getElementById('gpc').click();
+      t('percentuali sulle caselle solo se richieste', box('cugino').querySelector('.quota').textContent.includes('12') && !box('altra').querySelector('.quota'), box('cugino').querySelector('.quota').textContent);
+      c().click(); t('spegnendo torna tutto com\'era', !document.querySelector('.card-p.dna, .card-p.fuoridna'));
+      GEN.spegni(); await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- salva immagine e spazi richiudibili
+      INTERFACCIA.ripristina(); setView('misura'); await new Promise(r => setTimeout(r, 200));
+      const vero = HTMLAnchorElement.prototype.click, presi = [];
+      HTMLAnchorElement.prototype.click = function () { presi.push(this.download); };
+      const falso = document.createElement('style'); document.head.appendChild(falso);
+      const fogli = [...document.styleSheets], rotto = { get cssRules() { throw new Error('SecurityError'); } };
+      Object.defineProperty(document, 'styleSheets', { configurable: true, get: () => [...fogli, rotto] });
+      document.querySelector('[data-act="svg"]').click(); await new Promise(r => setTimeout(r, 900));
+      delete document.styleSheets; falso.remove(); HTMLAnchorElement.prototype.click = vero;
+      t('salva immagine: PNG, anche con un foglio di stile illeggibile', presi.length === 1 && /\.png$/.test(presi[0]), presi.join());
+      const vis = s => { const e = document.querySelector(s); return !!e && !!e.offsetParent; };
+      document.getElementById('piegaopz').click();
+      t('le righe delle opzioni si richiudono', !vis('.panelhead .opz') && vis('#piegaopz'));
+      document.getElementById('piegaopz').click(); t('e si riaprono', vis('.panelhead .opz'));
+      select(ME); const chi = FOCUS; document.getElementById('piegalato').click();
+      t('la scheda laterale si richiude e la persona resta selezionata', !vis('#person') && FOCUS === chi && vis('#piegalato'), innerWidth);
+      document.getElementById('piegalato').click(); t('e si riapre', vis('#person'));
+      t('la testata della scheda scorre col resto', getComputedStyle(document.querySelector('.person .fissa')).position === 'static');
+      document.getElementById('piegaviste').click();
+      t('elenco delle viste richiuso: resta solo quella attuale', [...document.querySelectorAll('#tabs button[data-v]')].filter(b => b.offsetParent).length === 1);
+      document.getElementById('piegaviste').click();
+      t('di partenza le viste sono schede', !vis('#vistesel'));
+      document.getElementById('impostazioni').click();
+      const m = document.getElementById('imenu'); m.value = '1'; m.dispatchEvent(new Event('change'));
+      t('dalle impostazioni diventano un menu a tendina', vis('#vistesel') && ![...document.querySelectorAll('#tabs button[data-v]')].some(b => b.offsetParent));
+      chiudiDlg(); const v = document.getElementById('vistesel'); v.value = 'fan'; v.dispatchEvent(new Event('change'));
+      t('il menu cambia vista', VIEW === 'fan');
+      INTERFACCIA.ripristina(); ricordaVista('tutto'); setView('nuclei');
     }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);

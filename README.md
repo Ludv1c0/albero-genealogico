@@ -41,6 +41,38 @@ branches**. You can add more than one partner, and **more than two parents** (ad
 partner, foster). Sex only suggests a colour: two fathers, two mothers and same-sex partners are
 entered in the same way. The **full screen** button next to + and − gives the tree the whole window.
 
+## The family through time
+
+A film of the family: people appear at birth, couples and step or adoptive links when they begin (never
+before both people exist), ended relationships break apart, and those who die fade. **Play**, pause,
+drag the slider or type a year; choose a starry or parchment style; **Export video** records it in your
+browser and downloads the file. Missing dates are estimated and drawn dashed.
+
+## Make room
+
+The option rows (arrow next to the selected person), the side panel (arrow at its top, the person stays
+selected) and the list of views can be collapsed; in **⚙ Settings** the views can become a drop-down
+menu. **Genetic line**, in the side panel, highlights everyone who gave DNA to the selected person or
+shares it, with expected percentages on request (off by default). **Save image** downloads a PNG.
+
+![The family through time](docs/img/30-tempo.png)
+
+![Genetic line with expected percentages](docs/img/31-linea-genetica.png)
+
+## Ending and dating relationships
+
+In **all relatives and branches**, every existing link has **Dates / unlink…**: record when it started
+and ended (divorce, separation, annulment), or delete it if it was wrong. Anniversaries of ended unions
+are left out of the calendar.
+
+## Small things that help
+
+- The tree opens on the **whole tree**; the view you pick is remembered, like the language.
+- Hover over any view or button for a short explanation.
+- **Back / forward arrows** next to the main person: every field you change is its own step (60 kept).
+- The AI assistant **asks before changing anything** (you can switch that off) and shows formatted answers.
+- Very long names wrap and the boxes grow to fit.
+
 ## Show only part of a large tree
 
 The **Custom view** tab (or **“Only this branch”** in a person’s panel) starts from the selected person

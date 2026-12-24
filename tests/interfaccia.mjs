@@ -190,11 +190,11 @@ try {
   await val(`chiudiMenu(); 1`);
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 
-  // scheda laterale: la prima parte resta ferma mentre il resto scorre
+  // scheda laterale: scorre tutta, testata compresa
   for (const [w, h] of [[1440, 780], [1280, 620], [390, 780]]) {
     await misura(w, h); await val(`SCHEDA_APERTA=${w < 700}; setView('nuclei'); centra(ME); setBanner(''); 1`); await dorme(150);
     const f = await val(`(()=>{const s=document.getElementById('side'), x=document.querySelector('.person .fissa'), g=document.querySelector('.person .grp'); const prima=x.getBoundingClientRect().top, gp=g.getBoundingClientRect().top; s.scrollTop=400; const r=x.getBoundingClientRect(), sr=s.getBoundingClientRect(); return {prima, dopo:r.top, alto:Math.round(r.height), pannello:Math.round(sr.height), scorso:gp-g.getBoundingClientRect().top}})()`);
-    t(`${w}x${h}: intestazione della scheda ferma, il resto scorre`, f.scorso > 100 && f.dopo >= f.prima - 70 && f.dopo > 0 && f.pannello - f.alto > 120, f);
+    t(`${w}x${h}: la scheda scorre tutta, testata compresa`, f.scorso > 100 && f.dopo < f.prima - 100, f);
     await foto(`scheda-${w}x${h}`); await val(`document.getElementById('side').scrollTop=0; SCHEDA_APERTA=false; 1`);
   }
   await misura(1440, 780);

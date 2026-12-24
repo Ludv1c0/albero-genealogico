@@ -107,10 +107,11 @@ comando('aggiungi_parente', 'Aggiunge o collega un parente. Indicare `nuova` (pe
     return { id: altro };
   }, W);
 comando('aggiungi_genitore', 'Aggiunge un genitore IN PIÙ (adottivo, nuovo compagno di un genitore, affidatario), anche oltre due e di qualsiasi sesso. Indicare `nuova` oppure `altro_id`.',
-  obj({ id: S('il figlio'), altro_id: S('persona esistente'), nuova: NUOVA, tipo_genitore: S('', { enum: ['Birth','Adopted','Stepchild','Foster','Unknown'] }), con: S('id del genitore già presente con cui fa coppia (facoltativo)') }, ['id']), a => {
+  obj({ id: S('il figlio'), altro_id: S('persona esistente'), nuova: NUOVA, tipo_genitore: S('', { enum: ['Birth','Adopted','Stepchild','Foster','Unknown'] }), con: S('id del genitore già presente con cui fa coppia (facoltativo)'), dal_anno: { type: 'integer', description: 'anno da cui esiste il legame (facoltativo)' } }, ['id']), a => {
   serve(a.id); if (a.altro_id) serve(a.altro_id); else if (!a.nuova) throw new Error('Serve `nuova` oppure `altro_id`.');
   const id = a.altro_id || creaPersona(a.nuova);
   G.op.genitoreAggiuntivo(a.id, id, a.tipo_genitore || 'Stepchild', a.con || null);
+  if (a.dal_anno) G.op.evento('person', a.id, { tipo: 'Parental Link', data: { mod: 'da', qual: '', y: +a.dal_anno }, desc: fullName(DB.people[id] || G.toDB().people[id]) });
   return { id };
 }, W);
 comando('inserisci_genitore', 'Riempie il posto vuoto di padre o madre in una famiglia (casella tratteggiata).', obj({ figlio_id: S(''), ruolo: S('', { enum: ['father','mother'] }), famiglia_id: S('facoltativa'), altro_id: S(''), nuova: NUOVA }, ['figlio_id', 'ruolo']), a => {
@@ -196,7 +197,7 @@ comando('tema', 'Tema chiaro o scuro.', obj({ tema: S('', { enum: ['light','dark
 
 // ---- file
 comando('scarica_file', 'Scarica il database aperto come file Gramps.', obj({}), async () => { await scarica(); return { ok: true }; }, C_);
-comando('salva_immagine', 'Scarica l\'immagine (SVG) dell\'albero mostrato.', obj({}), () => { if (!document.querySelector('.stage svg')) throw new Error('Apri prima una vista ad albero.'); salvaSvg(); return { ok: true }; }, C_);
+comando('salva_immagine', 'Scarica l\'immagine (PNG) dell\'albero mostrato.', obj({}), () => { if (!document.querySelector('.stage svg')) throw new Error('Apri prima una vista ad albero.'); salvaImmagine(); return { ok: true }; }, C_);
 comando('esporta_csv', 'Scarica l\'elenco delle persone in CSV.', obj({}), () => { esportaCsv(); return { ok: true }; }, C_);
 comando('telegram_invia', 'Invia ora il backup su Telegram (l\'utente deve aver già collegato il bot).', obj({}), () => TG.inviaOra(), C_);
 comando('telegram_recupera', 'Carica l\'ultimo database presente nella chat Telegram collegata: sostituisce l\'albero aperto.', obj({}), () => TG.recuperaCollegato(), C_);

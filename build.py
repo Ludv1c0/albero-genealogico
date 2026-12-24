@@ -8,7 +8,7 @@ src = radice / 'src'
 leggi = lambda n: (src / n).read_text(encoding='utf-8')
 
 css = '\n'.join(leggi(n) for n in ['base.css', 'viste.css', 'extra.css'])
-js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'menu.js', 'unione.js', 'unisci.js', 'telegram.js', 'stampe.js', 'archivio.js', 'i18n.js', 'file.js'])
+js = '\n'.join(leggi(n) for n in ['modello.js', 'viste.js', 'albero.js', 'principale.js', 'editor.js', 'relazioni.js', 'api.js', 'agente.js', 'menu.js', 'unione.js', 'unisci.js', 'telegram.js', 'stampe.js', 'archivio.js', 'interfaccia.js', 'genetica.js', 'markdown.js', 'tempo.js', 'aiuti.js', 'i18n.js', 'file.js'])
 # caratteri liberi (licenza OFL) incorporati per le stampe d'arte: il nome del file da' la famiglia
 import base64
 NOMI = {'DancingScript': 'Dancing Script', 'UnifrakturMaguntia': 'UnifrakturMaguntia', 'UncialAntiqua': 'Uncial Antiqua', 'Orbitron': 'Orbitron'}

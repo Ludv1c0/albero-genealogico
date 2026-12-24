@@ -2,7 +2,10 @@
    MASCHERE: aggiunta/collegamento parenti, modifica persona, famiglie, eventi, luoghi.
    Ogni salvataggio passa da G.tx: atomico e annullabile.
    ==================================================================================== */
-function chiudiDlg() { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
+function chiudiDlg() {
+  // il campo su cui si sta scrivendo viene salvato prima di chiudere
+  if (document.activeElement && $('#dlg').contains(document.activeElement)) document.activeElement.blur();
+  $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
 function dlg(titolo, html, monta) {
   const d = $('#dlg');
   d.innerHTML = `<div class="box card" role="dialog" aria-modal="true" aria-label="${esc(titolo)}"><div class="dh"><h2>${esc(titolo)}</h2><button class="x" aria-label="Chiudi">×</button></div><div class="db">${html}<p class="errore" id="derr" hidden></p></div></div>`;
@@ -102,6 +105,7 @@ function dlgAggiungi(pid) {
     ${altri.length ? `<p class="note">Altri genitori: ${altri.map(i => `<b data-nt>${esc(fullName(P(i)))}</b>`).join(', ')}</p>` : ''}
     <p><button class="btn primary" id="altrog">+ Un altro genitore (adottivo, nuovo compagno/a di mamma o papà…)</button></p>
     <p class="note">Il sesso è solo un suggerimento di colore: due padri, due madri e partner dello stesso sesso si inseriscono allo stesso modo.</p>
+    ${legamiPresenti(pid)}
     <h3>Situazioni particolari</h3><div class="relgrid">${SPECIALI.map((x, i) => `<button class="rel ${x[2] === 'U' ? '' : x[2]}" data-x="" data-sp="${i}">${x[0]}</button>`).join('')}</div>
     <h3>Parenti più lontani (le persone intermedie vengono create vuote)</h3><div class="relgrid">${['fratellastro', 'nonno', 'nonna', 'zio', 'zia', 'cugino', 'cugina', 'nipotef', 'nipotez', 'antenato', 'discendente'].map(k => `<button class="rel ${PARENTI[k][1]}" data-k="${k}">${PARENTI[k][0]}</button>`).join('')}</div>
     <div class="azioni"><button class="btn" id="coll">Collega una persona già presente…</button></div>`,
@@ -110,6 +114,7 @@ function dlgAggiungi(pid) {
     d.querySelectorAll('[data-sp]').forEach(x => x.onclick = () => { const s = SPECIALI[+x.dataset.sp]; dlgParente(pid, s[1], { titolo: s[0], sesso: s[2], valori: s[3] }); });
     $('#coll').onclick = () => dlgCollega(pid);
     $('#altrog').onclick = () => dlgAltroGenitore(pid);
+    d.querySelectorAll('[data-sciogli]').forEach(x => x.onclick = () => dlgSciogli(pid, ...x.dataset.sciogli.split('|')));
   });
 }
 
@@ -184,6 +189,7 @@ function dlgAltroGenitore(pid) {
     ${radio('modo', 'n', [['n', 'Persona nuova'], ['e', 'Persona già presente (collega)']])}
     <div class="g2">${scelta('xtg', 'Che tipo di genitore', 'Stepchild', TIPI_GEN)}
     ${scelta('xcon', 'In coppia con', ci[0] || '', [...ci.map(i => [i, fullName(P(i))]), ['', 'nessuno dei genitori presenti']])}</div>
+    ${inp('xdal', 'Da che anno (facoltativo)', '', 'type="number" min="1" max="2200"')}
     <div id="bn">${formNuova('U', '')}</div><div id="be">${selettore('sel', 'Chi è')}</div>
     <div class="azioni"><button class="btn" id="ind">‹ Altro legame</button><button class="btn primary" id="ok">Salva</button></div>`,
   d => {
@@ -194,8 +200,73 @@ function dlgAltroGenitore(pid) {
       if (!nuovo && !val('selv')) { $('#derr').textContent = 'Scegli una persona dall\'elenco che compare mentre scrivi.'; $('#derr').hidden = false; return; }
       const args = { id: pid, tipo_genitore: val('xtg'), con: val('xcon') };
       if (nuovo) args.nuova = datiNuova(); else args.altro_id = val('selv');
+      if (val('xdal')) args.dal_anno = +val('xdal');
       tramiteApi('aggiungi_genitore', args, r => { FOCUS = r.id; render(); });
     };
+  });
+}
+
+// ---------------------------------------------------------------- sciogliere e datare i legami
+const FINI = ['Divorce', 'Annulment', 'Relationship End'];
+const inizioFine = f => ({ inizio: f.evd.find(e => e.tipo === 'Marriage') || f.evd.find(e => e.tipo === 'Relationship Start'), fine: f.evd.find(e => FINI.includes(e.tipo)) });
+const periodo = (a, b) => [a && fmtDate(a) ? 'dal ' + fmtDate(a) : '', b ? (fmtDate(b) ? 'al ' + fmtDate(b) : 'terminata') : ''].filter(Boolean).join(' · ');
+const legameGenitore = (cid, gid) => P(cid).ev.find(e => e.tipo === 'Parental Link' && e.desc === fullName(P(gid)));
+function legamiPresenti(pid) {
+  const p = P(pid), righe = [], nome = i => esc(P(i).vuota ? 'Sconosciuto/a' : fullName(P(i)));
+  const riga = (id, che, quando, dati) => righe.push(`<li><b data-nt>${nome(id)}</b> · <span>${che}</span> <small data-nt>${esc(quando)}</small><button class="btn mini2" data-sciogli="${dati}">Date / sciogli…</button></li>`);
+  for (const i of parentsOf(pid)) riga(i, 'genitore', periodo(legameGenitore(pid, i), null), 'genitore|' + i);
+  for (const fid of p.fs) { const f = F(fid), altro = f.f === pid ? f.m : f.f; if (altro) { const x = inizioFine(f); riga(altro, 'partner', periodo(x.inizio, x.fine), 'partner|' + altro + '|' + fid); } }
+  for (const i of childrenOf(pid)) riga(i, 'figlio/a', periodo(legameGenitore(i, pid), null), 'figlio|' + i);
+  return righe.length ? `<h3>Legami già presenti</h3><ul class="evl">${righe.join('')}</ul>` : '';
+}
+function dlgSciogli(pid, tipo, altro, fid) {
+  const chiusi = () => { aggiorna(); dlgAggiungi(pid); };
+  const titolo = fullName(P(pid)) + ' – ' + fullName(P(altro));
+  const piede = salva => `<div class="azioni"><button class="btn danger" id="taglia">Era sbagliato: cancella il legame</button><button class="btn" id="ind">Indietro</button><button class="btn primary" id="ok">${salva}</button></div>`;
+  const chiediTaglio = (testo, fai) => conferma('Cancellare il legame?', testo, 'Cancella il legame', () => esegui('Legame cancellato', fai, chiusi));
+  if (tipo === 'partner') {
+    const f = F(fid), x = inizioFine(f), sposati = f.rel === 'Married' || (x.inizio && x.inizio.tipo === 'Marriage');
+    const fini = sposati ? [['Divorce', 'divorzio o separazione'], ['Annulment', 'annullamento'], ['Relationship End', 'fine della relazione']] : [['Relationship End', 'fine della relazione'], ['Divorce', 'divorzio o separazione']];
+    dlg('Legame: ' + titolo, `
+      <p class="note">Se la relazione è <b>finita</b>, registra la data di fine: resta nella storia della famiglia. Se era <b>sbagliata</b>, cancellala.</p>
+      <h3>Inizio</h3>${campiData('i', x.inizio && x.inizio.data)}
+      <label class="chk"><input type="checkbox" id="finita"${x.fine ? ' checked' : ''}> La relazione è finita</label>
+      <div id="bfine">${scelta('tfine', 'Come è finita', x.fine ? x.fine.tipo : fini[0][0], fini)}<h3>Fine</h3>${campiData('f', x.fine && x.fine.data)}</div>
+      ${piede('Salva le date')}`,
+    d => {
+      montaDate(d);
+      const agg = () => { $('#bfine').hidden = !$('#finita').checked; }; $('#finita').onchange = agg; agg();
+      $('#ind').onclick = () => dlgAggiungi(pid);
+      $('#ok').onclick = () => esegui('Date della relazione', () => {
+        const metti = (ev, t, data) => G.op.evento('family', fid, { id: ev && ev.id, tipo: t, data, luogo: ev ? placeName(ev.p) : '', desc: ev ? ev.desc : '' });
+        const da = leggiCampiData('i');
+        if (!dataVuota(da)) metti(x.inizio, x.inizio ? x.inizio.tipo : f.rel === 'Married' ? 'Marriage' : 'Relationship Start', da);
+        else if (x.inizio && x.inizio.tipo === 'Relationship Start') G.op.eliminaEvento('family', fid, x.inizio.id);
+        else if (x.inizio && !dataVuota(x.inizio.data || { mod: 'esatta' })) metti(x.inizio, x.inizio.tipo, da);
+        if ($('#finita').checked) metti(x.fine, val('tfine'), leggiCampiData('f'));
+        else if (x.fine) G.op.eliminaEvento('family', fid, x.fine.id);
+      }, chiusi);
+      $('#taglia').onclick = () => chiediTaglio(F(fid).ch.length
+        ? 'I figli di questa coppia restano legati a ' + fullName(P(pid)) + '; ' + fullName(P(altro)) + ' non risulterà più loro genitore. Se invece la relazione è solo finita, torna indietro e registra la fine. Si può annullare con la freccia.'
+        : 'La coppia sparisce dal database; le due persone restano. Si può annullare con la freccia.', () => G.op.scollegaGenitore(fid, altro));
+    });
+    return;
+  }
+  const cid = tipo === 'genitore' ? pid : altro, gid = tipo === 'genitore' ? altro : pid, ev = legameGenitore(cid, gid);
+  dlg('Legame: ' + titolo, `
+    <p class="note">Per un legame adottivo, di affido o di famiglia ricomposta puoi indicare <b>da quando</b> e <b>fino a quando</b> (scegli «dal … al»). Per un genitore biologico fa fede la data di nascita.</p>
+    <h3>Periodo del legame</h3>${campiData('p', ev ? ev.data : { mod: 'dal', qual: '' })}
+    ${piede('Salva le date')}`,
+  d => {
+    montaDate(d);
+    $('#ind').onclick = () => dlgAggiungi(pid);
+    $('#ok').onclick = () => esegui('Date del legame', () => {
+      const data = leggiCampiData('p');
+      if (!dataVuota(data)) G.op.evento('person', cid, { id: ev && ev.id, tipo: 'Parental Link', data, desc: fullName(P(gid)) });
+      else if (ev) G.op.eliminaEvento('person', cid, ev.id);
+    }, chiusi);
+    $('#taglia').onclick = () => chiediTaglio(fullName(P(gid)) + ' non risulterà più genitore di ' + fullName(P(cid)) + '. Le persone restano. Si può annullare con la freccia.',
+      () => { if (ev) G.op.eliminaEvento('person', cid, ev.id); G.op.sciogliGenitore(cid, gid); });
   });
 }
 
@@ -288,7 +359,8 @@ function dlgPersona(pid, scheda) {
       <h3>Nascita</h3>${campiData('b', b && b.data)}${inp('bl', 'Luogo di nascita', b ? placeName(b.p) : '', 'list="luoghi"')}
       ${radio('vivo', d ? 'm' : 'v', [['v', 'Vivente / non indicato'], ['m', 'Deceduto']])}
       <div id="morte"><h3>Morte</h3>${campiData('d', d && d.data)}${inp('dl', 'Luogo di morte', d ? placeName(d.p) : '', 'list="luoghi"')}</div>${listaLuoghi()}
-      <div class="azioni"><button class="btn danger" id="del">Elimina persona</button><button class="btn" id="no">Annulla</button><button class="btn primary" id="ok">Salva</button></div>`;
+      <p class="note">Ogni campo si salva subito: con la freccia indietro si annulla un passo alla volta.</p>
+      <div class="azioni"><button class="btn danger" id="del">Elimina persona</button><button class="btn primary" id="ok">Fatto</button></div>`;
   } else if (scheda === 'eventi') {
     h += `<ul class="evl">${p.ev.map(e => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))} ${esc(placeName(e.p))} <small>${esc(e.desc)}</small><button class="btn mini2" data-ev="${e.id}">Modifica</button> <button class="btn mini2 danger" data-evx="${e.id}">Togli</button></li>`).join('') || '<li>Nessun evento.</li>'}</ul>
       <div class="azioni"><button class="btn primary" id="nev">+ Evento</button></div>`;
@@ -297,7 +369,8 @@ function dlgPersona(pid, scheda) {
     h += `<h3>Note</h3>${[...p.note, { id: '', testo: '' }].map((n, i) => `<textarea class="nota" data-n="${n.id}" rows="3" placeholder="${n.id ? '' : 'Nuova nota…'}" aria-label="Nota ${i + 1}">${esc(n.testo)}</textarea>`).join('')}
       <h3>Attributi</h3><p class="note">Qualsiasi dato: codice fiscale, professione, gruppo sanguigno… Svuota il nome per toglierlo.</p><div id="attr">${righe('at', [...p.attr.map(a => [a.tipo, a.val]), ['', '']], 'nome', 'valore')}</div>
       <h3>Collegamenti web</h3><div id="urls">${righe('ur', [...p.url.map(u => [u.href, u.descr]), ['', '']], 'indirizzo', 'descrizione')}</div>
-      <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`;
+      <p class="note">Ogni campo si salva subito: con la freccia indietro si annulla un passo alla volta.</p>
+      <div class="azioni"><button class="btn primary" id="ok">Fatto</button></div>`;
   } else if (scheda === 'fam') {
     const fams = [...p.fc, ...p.fs];
     h += fams.map(fid => {
@@ -323,30 +396,61 @@ function dlgPersona(pid, scheda) {
     if (scheda === 'base') {
       const agg = () => { $('#morte').hidden = rad('vivo') !== 'm'; };
       d.querySelectorAll('input[name=vivo]').forEach(r => r.onchange = agg); agg();
-      $('#no').onclick = chiudiDlg;
       $('#del').onclick = () => conferma('Eliminare ' + fullName(p) + '?', 'La persona e i suoi eventi vengono tolti dall\'albero. Si può annullare con ↶ finché il programma resta aperto.', 'Elimina', () => esegui('Persona eliminata', () => G.op.elimina(pid), () => aggiorna()));
-      $('#ok').onclick = () => esegui('Modificata ' + fullName(p), () => {
-        G.op.anagrafica(pid, { g: rad('g') || 'U', n: val('n'), s: val('s'), titolo: val('ti'), suffisso: val('su'), chiamato: val('ch'), nick: val('ni') });
-        const salva = (pre, tipo, ev, attivo) => {
-          const data = leggiCampiData(pre), luogo = val(pre + 'l');
-          if (ev) { if (attivo) G.op.evento('person', pid, { id: ev.id, tipo, data, luogo, desc: ev.desc }); else G.op.eliminaEvento('person', pid, ev.id); }
-          else if (attivo && (pre === 'd' || !dataVuota(data) || luogo)) G.op.evento('person', pid, { tipo, data, luogo });
-        };
-        salva('b', 'Birth', b0, true);
-        salva('d', 'Death', d0, rad('vivo') === 'm');
-      }, () => aggiorna());
+      // tre gruppi di campi: si salva solo quello cambiato, un passo di «annulla» per ogni modifica
+      const leggi = {
+        anagrafica: () => ({ g: rad('g') || 'U', n: val('n'), s: val('s'), titolo: val('ti'), suffisso: val('su'), chiamato: val('ch'), nick: val('ni') }),
+        nascita: () => ({ data: leggiCampiData('b'), luogo: val('bl') }),
+        morte: () => ({ morto: rad('vivo') === 'm', data: leggiCampiData('d'), luogo: val('dl') })
+      };
+      const evento = (tipo, x, attivo, anche) => {
+        const q = DB.people[pid], ev = tipo === 'Birth' ? q.b : q.d;
+        if (ev) { if (attivo) G.op.evento('person', pid, { id: ev.id, tipo, data: x.data, luogo: x.luogo, desc: ev.desc }); else G.op.eliminaEvento('person', pid, ev.id); }
+        else if (attivo && (anche || !dataVuota(x.data) || x.luogo)) G.op.evento('person', pid, { tipo, data: x.data, luogo: x.luogo });
+      };
+      const scrivi = { anagrafica: x => G.op.anagrafica(pid, x), nascita: x => evento('Birth', x, true), morte: x => evento('Death', x, x.morto, true) };
+      const prima = {}; for (const k in leggi) prima[k] = JSON.stringify(leggi[k]());
+      const salva = () => {
+        for (const k in leggi) {
+          const x = leggi[k](), ora = JSON.stringify(x);
+          if (ora === prima[k]) continue;
+          try { G.tx('Modificata ' + fullName(DB.people[pid]), () => scrivi[k](x)); }
+          catch (e) { $('#derr').textContent = e.message; $('#derr').hidden = false; return false; }
+          prima[k] = ora; aggiorna();
+        }
+        return true;
+      };
+      d.querySelector('.db').onchange = e => { if (e.target.name === 'vivo') agg(); salva(); };
+      $('#ok').onclick = () => { if (salva()) chiudiDlg(); };
     }
-    if (scheda === 'note') $('#ok').onclick = () => esegui('Note e attributi salvati', () => {
-      d.querySelectorAll('textarea.nota').forEach(t => { const orig = p.note.find(n => n.id === t.dataset.n); if (t.value !== (orig ? orig.testo : '')) G.op.nota('person', pid, t.dataset.n, t.value); });
-      const leggi = sel => [...d.querySelectorAll(sel)].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim()));
-      const at = leggi('#attr .at').filter(r => r[0]).map(([tipo, v]) => ({ tipo, val: v }));
-      const ur = leggi('#urls .ur').filter(r => r[0]).map(([href, descr]) => ({ href, descr, tipo: (p.url.find(u => u.href === href) || {}).tipo }));
-      if (JSON.stringify(at.map(a => [a.tipo, a.val])) !== JSON.stringify(p.attr.map(a => [a.tipo, a.val]))) G.op.attributi(pid, at);
-      if (JSON.stringify(ur.map(u => [u.href, u.descr])) !== JSON.stringify(p.url.map(u => [u.href, u.descr]))) G.op.indirizziWeb(pid, ur);
-    }, () => aggiorna());
+    if (scheda === 'note') {
+      const salva = () => {
+        const q = P(pid);
+        const testi = [...d.querySelectorAll('textarea.nota')].filter(t => { const orig = q.note.find(n => n.id === t.dataset.n); return t.value !== (orig ? orig.testo : ''); });
+        const coppie = sel => [...d.querySelectorAll(sel)].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim()));
+        const at = coppie('#attr .at').filter(r => r[0]).map(([tipo, v]) => ({ tipo, val: v }));
+        const ur = coppie('#urls .ur').filter(r => r[0]).map(([href, descr]) => ({ href, descr, tipo: (q.url.find(u => u.href === href) || {}).tipo }));
+        const cambiaAt = JSON.stringify(at.map(a => [a.tipo, a.val])) !== JSON.stringify(q.attr.map(a => [a.tipo, a.val]));
+        const cambiaUr = JSON.stringify(ur.map(u => [u.href, u.descr])) !== JSON.stringify(q.url.map(u => [u.href, u.descr]));
+        if (!testi.length && !cambiaAt && !cambiaUr) return true;
+        try {
+          G.tx('Note e attributi salvati', () => {
+            testi.forEach(t => G.op.nota('person', pid, t.dataset.n, t.value));
+            if (cambiaAt) G.op.attributi(pid, at);
+            if (cambiaUr) G.op.indirizziWeb(pid, ur);
+          });
+        } catch (e) { $('#derr').textContent = e.message; $('#derr').hidden = false; return false; }
+        aggiorna();
+        // le note appena nate ricevono il loro numero, per non crearne un doppione alla prossima modifica
+        const noti = new Set([...d.querySelectorAll('textarea.nota')].map(t => t.dataset.n)), nuove = P(pid).note.filter(n => !noti.has(n.id));
+        d.querySelectorAll('textarea.nota').forEach(t => { if (!t.dataset.n && t.value) { const n = nuove.find(n => n.testo === t.value); if (n) t.dataset.n = n.id; } });
+        return true;
+      };
+      d.querySelector('.db').onchange = salva;
+      $('#ok').onclick = () => { if (salva()) chiudiDlg(); };
+    }
     if (scheda === 'xml') $('#ok').onclick = () => esegui('XML modificato', () => G.op.sostituisciXml('person', pid, val('xml')), () => aggiorna());
   });
-  var b0 = p.b, d0 = p.d;
 }
 
 function dlgEvento(tipoOgg, oid, ev, torna) {
@@ -369,6 +473,7 @@ function dlgFamiglia(fid) {
   const tf = [['Birth', 'biologico'], ['Adopted', 'adottivo'], ['Stepchild', 'figliastro'], ['Foster', 'in affido'], ['Sponsored', 'a carico'], ['None', 'nessuno'], ['Unknown', 'ignoto']];
   const chi = [f.f, f.m].filter(Boolean).map(i => fullName(P(i))).join(' e ') || 'genitori sconosciuti';
   dlg('Famiglia: ' + chi, `${scelta('fr', 'Tipo di unione', f.rel, rel)}
+    ${f.f && f.m ? '<p><button class="btn" id="df">Inizio e fine della relazione…</button></p>' : ''}
     <h3>Eventi (matrimonio, divorzio…)</h3><ul class="evl">${f.evd.map(e => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))} ${esc(placeName(e.p))}<button class="btn mini2" data-ev="${e.id}">Modifica</button> <button class="btn mini2 danger" data-evx="${e.id}">Togli</button></li>`).join('') || '<li>Nessuno.</li>'}</ul><button class="btn" id="nev">+ Evento di famiglia</button>
     ${f.ch.length ? '<h3>Figli: legame con padre e madre</h3>' + f.ch.map((c, i) => `<div class="g3"><span>${esc(fullName(P(c)))}</span>${scelta('fp' + i, 'col padre', f.figli[c].frel, tf)}${scelta('fm' + i, 'con la madre', f.figli[c].mrel, tf)}</div>`).join('') : ''}
     <h3>Note</h3>${[...f.note, { id: '', testo: '' }].map(n => `<textarea class="nota" data-n="${n.id}" rows="2" placeholder="${n.id ? '' : 'Nuova nota…'}">${esc(n.testo)}</textarea>`).join('')}
@@ -376,6 +481,7 @@ function dlgFamiglia(fid) {
     <div class="azioni"><button class="btn primary" id="ok">Salva</button></div>`,
   d => {
     const riapri = () => { aggiorna(); dlgFamiglia(fid); };
+    if ($('#df')) $('#df').onclick = () => dlgSciogli(f.f, 'partner', f.m, fid);
     $('#nev').onclick = () => dlgEvento('family', fid, null, () => dlgFamiglia(fid));
     d.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => dlgEvento('family', fid, f.evd.find(e => e.id === b.dataset.ev), () => dlgFamiglia(fid)));
     d.querySelectorAll('[data-evx]').forEach(b => b.onclick = () => esegui('Evento tolto', () => G.op.eliminaEvento('family', fid, b.dataset.evx), riapri));

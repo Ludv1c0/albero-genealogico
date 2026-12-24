@@ -41,13 +41,15 @@ function render() {
   main.classList.toggle('albero', !vuoto && (albero || VIEW === 'fan'));
   if (!albero && VIEW !== 'fan' && PIENO) schermoIntero(false);
   main.classList.toggle('pieno', PIENO);
-  $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci' || VIEW === 'stampe');
+  $('.layout').classList.toggle('senza', deselezionato() || VIEW === 'unisci' || VIEW === 'stampe' || VIEW === 'tempo');
   if (deselezionato()) SCHEDA_APERTA = false;
   $('#side').classList.toggle('aperta', SCHEDA_APERTA);
-  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami, unisci: viewUnisci, stampe: STAMPE.vistaHtml }[VIEW];
+  const v = albero ? () => viewAlbero(VIEW) : { fan: viewFan, rel: viewRelazioni, calc: viewCalc, life: viewLife, map: viewMap, story: viewStory, liste: viewElenchi, rami: viewRami, unisci: viewUnisci, stampe: STAMPE.vistaHtml, tempo: TEMPO.vistaHtml }[VIEW];
   const scroll = main.querySelector('.scroll'), sc = scroll ? scroll.scrollTop : 0;
   main.innerHTML = v();
   $('#side').innerHTML = sidePanel();
+  GEN.collega();
+  INTERFACCIA.dopoRender();
   if (albero) afterAlbero(VIEW);
   if (VIEW === 'fan') afterFan();
   if (VIEW === 'calc') afterCalc();
@@ -55,7 +57,15 @@ function render() {
   if (VIEW === 'liste') afterElenchi();
   if (VIEW === 'unisci') afterUnisci();
   if (VIEW === 'stampe') STAMPE.collega();
+  if (VIEW === 'tempo') TEMPO.collega(); else TEMPO.ferma();
   if (sc && main.querySelector('.scroll')) main.querySelector('.scroll').scrollTop = sc;
+}
+// la vista scelta a mano si ricorda (come la lingua); la prima volta: albero completo
+function ricordaVista(v) { try { localStorage.setItem('albero-vista', v); } catch (e) { /* solo una preferenza */ } }
+function vistaRicordata() {
+  let v = null;
+  try { v = localStorage.getItem('albero-vista'); } catch (e) { /* niente */ }
+  return document.querySelector(`#tabs button[data-v="${/^[a-z]+$/.test(v || '') ? v : 'tutto'}"]`) ? v || 'tutto' : 'tutto';
 }
 function setView(v) { VIEW = v; if (VISTE_ALBERO.includes(v)) { VB = null; ULTIMA_CHIAVE = ''; } render(); window.scrollTo({ top: 0 }); }
 function select(id) {
@@ -105,6 +115,7 @@ function sidePanel() {
     <div class="row2"><button class="btn" data-act="centra">Centra albero</button><button class="btn" data-act="ramo">Solo questo ramo</button><button class="btn" data-act="calc">Parentela</button><button class="btn" data-act="relazioni">Tutte le relazioni</button></div>
     <div class="row2">${FOCUS === ME ? '<span class="badge">★ Persona principale</span>' : '<button class="btn" data-act="me">★ Rendi principale</button>'}</div>
     </div>
+    ${GEN.pannello(FOCUS)}
     ${bloccoRicerca(p)}
     ${p.vuota ? '<div class="row2"><button class="btn" data-act="sostituisci">È una persona già presente…</button></div>' : ''}
     <div class="grp"><h3>Fatti <button class="btn mini2" data-act="evento">+ Aggiungi</button></h3><ul class="evl">${evs}${unioni}</ul></div>

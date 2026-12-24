@@ -5,7 +5,9 @@
          'discendenti' | 'tutto' (ogni persona, rami scollegati compresi)
    Le caselle tratteggiate sono "buchi": cliccandole si inserisce il parente mancante.
    ==================================================================================== */
-const CW = 156, CH = 60, GAPX = 18, GAPP = 14, GAPY = 74;
+const CW = 156, CH0 = 60, RIGA_NOME = 16;
+let CH = CH0;                                  // le caselle si allungano se un nome va a capo più volte
+const GAPX = 18, GAPP = 14, GAPY = 74;
 const OPZ = { buchi: 'diretti', generazioni: 6, colori: true,
   su: 3, giu: 3, linea: 'tutte', fratelli: false, coniugi: true };      // vista su misura     // buchi: diretti | tutti | no
 // preferenze di visualizzazione ricordate nel browser (nessun dato dell'albero)
@@ -84,6 +86,7 @@ function costruisciGrafo(modo) {
   }
   const nodi = new Map(), fam = [];
   for (const id of vis) nodi.set(id, { key: id, pid: id });
+  altezzaSchede(vis);
   const fantasma = (dati) => { const key = 'g' + nodi.size; nodi.set(key, { key, ghost: dati }); return key; };
   for (const f of Object.values(DB.families)) {
     const genitori = [f.f, f.m].filter(x => x && vis.has(x)), ch = f.ch.filter(x => vis.has(x));
@@ -238,6 +241,7 @@ function disponi(grafo) {
 
 /** tavola degli antenati, da sinistra (centro) a destra (avi) */
 function disponiAntenati() {
+  altezzaSchede(antenatiSet(CENTRO, OPZ.generazioni));
   const nodi = new Map(), fam = [], pos = new Map(), passoX = CW + 46, passoY = CH + 12;
   let riga = 0, n = 0;
   (function scendi(pid, ghost, gen, visti) {
@@ -264,6 +268,34 @@ function disponiAntenati() {
 
 // ---------------------------------------------------------------- disegno
 const taglia = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+let METRO = null;
+/** spezza il testo in righe che stanno nella casella; una parola troppo lunga si divide */
+function aCapo(testo, largo, font) {
+  METRO = METRO || document.createElement('canvas').getContext('2d');
+  METRO.font = font || '600 13.5px ' + getComputedStyle(document.body).fontFamily;
+  const sta = s => METRO.measureText(s).width <= largo, righe = [];
+  let riga = '';
+  for (let parola of String(testo).split(/\s+/).filter(Boolean)) {
+    if (riga && sta(riga + ' ' + parola)) { riga += ' ' + parola; continue; }
+    if (riga) righe.push(riga);
+    while (!sta(parola) && parola.length > 2) {
+      let n = parola.length - 1; while (n > 1 && !sta(parola.slice(0, n) + '-')) n--;
+      righe.push(parola.slice(0, n) + '-'); parola = parola.slice(n);
+    }
+    riga = parola;
+  }
+  if (riga) righe.push(riga);
+  return righe;
+}
+function righeNome(h, font) {
+  const largo = CW - 26 - (ARCHIVIO.fotoProfilo(h) ? 42 : 0);
+  return [...aCapo(h.vuota ? I18N.t('Sconosciuto/a') : (h.n || '?'), largo, font), ...aCapo(h.s || '', largo, font)];
+}
+function altezzaSchede(ids) {
+  let max = 2;
+  for (const id of ids) if (DB.people[id]) max = Math.max(max, righeNome(DB.people[id]).length);
+  CH = CH0 + RIGA_NOME * (max - 2);
+}
 
 function scheda(nodo, p) {
   const { x, y } = p;
@@ -275,17 +307,18 @@ function scheda(nodo, p) {
   const h = P(nodo.pid), sel = nodo.pid === FOCUS && !deselezionato();
   const col = h.g === 'M' ? 'var(--m)' : h.g === 'F' ? 'var(--f)' : 'var(--u)';
   const nascosti = [...parentsOf(h.id), ...childrenOf(h.id), ...spousesOf(h.id), ...siblingsOf(h.id)].filter(r => !VISIBILI.has(r)).length;
-  const tinta = RAMO_NODI.get(nodo.key), attenua = OPZ.colori && !deselezionato() && !sel && !tinta;
-  const foto = ARCHIVIO.fotoProfilo(h), lun = foto ? 13 : 20;
-  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}${tinta ? ' inramo' : ''}${attenua ? ' fuoriramo' : ''}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
+  const dna = GEN.di(h.id);                   // con la linea genetica accesa i colori dei rami cedono il posto
+  const tinta = dna == null ? RAMO_NODI.get(nodo.key) : null, attenua = dna == null && OPZ.colori && !deselezionato() && !sel && !tinta;
+  const foto = ARCHIVIO.fotoProfilo(h);
+  return `<g class="card-p${sel ? ' sel' : ''}${h.vuota ? ' vuota' : ''}${tinta ? ' inramo' : ''}${attenua ? ' fuoriramo' : ''}${dna == null || sel ? '' : dna ? ' dna' : ' fuoridna'}" data-p="${h.id}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(fullName(h))}">
     ${tinta && !sel ? `<rect class="alone-ramo" x="-4" y="-4" width="${CW + 8}" height="${CH + 8}" rx="12" style="stroke:${tinta}"/>` : ''}
     <rect class="bg" width="${CW}" height="${CH}" rx="9" style="stroke:${col}"/>
     <rect x="6" y="8" width="5" height="${CH - 16}" rx="2.5" fill="${col}"/>
     ${sel ? `<g class="etichetta" transform="translate(8,-9)"><rect width="96" height="15" rx="7.5"/><text x="48" y="11">✔ SELEZIONATO</text></g>` : ''}
-    <text x="18" y="20" class="nm" data-nt>${esc(taglia(h.vuota ? I18N.t('Sconosciuto/a') : (h.n || '?'), lun))}</text>
-    <text x="18" y="36" class="nm" data-nt>${esc(taglia(h.s || '', lun))}</text>
+    ${righeNome(h).map((r, i) => `<text x="18" y="${20 + RIGA_NOME * i}" class="nm" data-nt>${esc(r)}</text>`).join('')}
     ${foto ? `<image x="${CW - 44}" y="8" width="38" height="44" preserveAspectRatio="xMidYMid slice" href="${foto}"/>` : ''}
-    <text x="18" y="51" class="an">${esc(taglia(anni(h), 24))}</text>
+    <text x="18" y="${CH - 9}" class="an">${esc(taglia(anni(h), 24))}</text>
+    ${dna && !sel && GEN.percentuali() ? `<g class="quota" transform="translate(${CW - 52},-9)" data-nt><rect width="48" height="16" rx="8"/><text x="24" y="12">${GEN.testo(dna)}</text></g>` : ''}
     ${nascosti ? `<g class="mini" data-centra="${h.id}" transform="translate(${CW - 14},${CH - 12})"><circle r="9"/><text y="4">⋯</text><title>Altri ${nascosti} parenti: centra qui</title></g>` : ''}
     ${sel ? `<g class="mini az" data-az="aggiungi" transform="translate(${CW / 2},${CH + 1})"><circle r="12"/><text y="5">+</text><title>Aggiungi parente</title></g>
       <g class="mini az" data-az="modifica" transform="translate(${CW - 8},4)"><circle r="11"/><text y="4">✎</text><title>Modifica</title></g>` : ''}
@@ -474,13 +507,30 @@ function afterAlbero(modo) {
 function centra(id) { DESEL = null; CENTRO = id; FOCUS = id; VB = null; ULTIMA_CHIAVE = ''; render(); }
 
 /** esporta il disegno come file SVG autonomo */
-function salvaSvg() {
-  const L = LAYOUT, cs = getComputedStyle(document.documentElement);
-  let s = new XMLSerializer().serializeToString($('#alb'));
-  s = s.replace(/var\((--[a-z-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim());
-  const stile = [...document.styleSheets].flatMap(f => [...f.cssRules]).map(r => r.cssText).filter(t => t.startsWith('.alb')).join('\n')
-    .replace(/var\((--[a-z-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim());
-  s = s.replace(/viewBox="[^"]*"/, `viewBox="${L.x0} ${L.y0} ${L.x1 - L.x0} ${L.y1 - L.y0}" width="${L.x1 - L.x0}" height="${L.y1 - L.y0}"`)
-    .replace(/>/, `><style>${stile}</style><rect x="${L.x0}" y="${L.y0}" width="100%" height="100%" fill="${cs.getPropertyValue('--bg')}"/>`);
-  scaricaBlob(new Blob([s], { type: 'image/svg+xml' }), 'albero_' + fullName(P(CENTRO)).replace(/\W+/g, '_') + '.svg');
+async function salvaImmagine() {
+  try {
+    const L = LAYOUT, cs = getComputedStyle(document.documentElement), var_ = t => t.replace(/var\((--[a-z-]+)\)/g, (_, v) => cs.getPropertyValue(v).trim());
+    const copia = $('#alb').cloneNode(true), w = L.x1 - L.x0, h = L.y1 - L.y0;
+    copia.setAttribute('viewBox', `${L.x0} ${L.y0} ${w} ${h}`); copia.setAttribute('width', w); copia.setAttribute('height', h); copia.removeAttribute('style');
+    // un foglio di stile aggiunto da un'estensione del browser può non essere leggibile: si salta
+    const stile = [...document.styleSheets].flatMap(f => { try { return [...f.cssRules]; } catch (e) { return []; } }).map(r => r.cssText).filter(t => t.startsWith('.alb')).join('\n');
+    const testa = document.createElementNS('http://www.w3.org/2000/svg', 'style'); testa.textContent = `svg{font-family:${getComputedStyle(document.body).fontFamily};fill:${cs.getPropertyValue('--ink')}}` + var_(stile);
+    const fondo = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    for (const [k, v] of [['x', L.x0], ['y', L.y0], ['width', w], ['height', h], ['fill', cs.getPropertyValue('--bg').trim()]]) fondo.setAttribute(k, v);
+    copia.prepend(testa, fondo);
+    const svg = new Blob([var_(new XMLSerializer().serializeToString(copia))], { type: 'image/svg+xml' });
+    const nome = 'albero_' + fullName(P(CENTRO)).replace(/[^\p{L}\p{N}]+/gu, '_');
+    let blob = null;
+    try {                                                 // immagine PNG, che si apre ovunque
+      const url = URL.createObjectURL(svg), img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      const k = Math.min(2, 8000 / w, 8000 / h, Math.sqrt(32e6 / (w * h))), tela = document.createElement('canvas');
+      tela.width = Math.round(w * k); tela.height = Math.round(h * k); tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+      blob = await new Promise(ok => tela.toBlob(ok, 'image/png'));
+      URL.revokeObjectURL(url);
+    } catch (e) { blob = null; }
+    const file = nome + (blob ? '.png' : '.svg');
+    scaricaBlob(blob || svg, file);
+    setBanner('Immagine salvata tra i download: ' + file);
+  } catch (e) { setBanner('Non riesco a salvare l’immagine: ' + e.message, true); }
 }

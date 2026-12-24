@@ -279,7 +279,7 @@ function scriviData(ev, d) {
 }
 
 // ---------------------------------------------------------------- vista semplificata
-const EV_IT = { Birth:'Nascita', Death:'Morte', Marriage:'Matrimonio', Divorce:'Divorzio', Engagement:'Fidanzamento', Emigration:'Emigrazione', Immigration:'Immigrazione', Residence:'Residenza', Burial:'Sepoltura', Baptism:'Battesimo', Christening:'Battesimo (christening)', Occupation:'Occupazione', Education:'Istruzione', Graduation:'Laurea/diploma', 'Military Service':'Servizio militare', Census:'Censimento', Retirement:'Pensionamento', Cremation:'Cremazione', Confirmation:'Cresima', 'First Communion':'Prima comunione', Adopted:'Adozione', Annulment:'Annullamento', Will:'Testamento', Property:'Proprietà', Religion:'Religione', Degree:'Titolo di studio', 'Cause Of Death':'Causa di morte', 'Medical Information':'Informazione medica', Naturalization:'Naturalizzazione', Probate:'Successione', Ordination:'Ordinazione' };
+const EV_IT = { Birth:'Nascita', Death:'Morte', Marriage:'Matrimonio', Divorce:'Divorzio', Engagement:'Fidanzamento', Emigration:'Emigrazione', Immigration:'Immigrazione', Residence:'Residenza', Burial:'Sepoltura', Baptism:'Battesimo', Christening:'Battesimo (christening)', Occupation:'Occupazione', Education:'Istruzione', Graduation:'Laurea/diploma', 'Military Service':'Servizio militare', Census:'Censimento', Retirement:'Pensionamento', Cremation:'Cremazione', Confirmation:'Cresima', 'First Communion':'Prima comunione', Adopted:'Adozione', Annulment:'Annullamento', 'Relationship Start':'Inizio relazione', 'Relationship End':'Fine relazione', 'Parental Link':'Legame genitoriale', Will:'Testamento', Property:'Proprietà', Religion:'Religione', Degree:'Titolo di studio', 'Cause Of Death':'Causa di morte', 'Medical Information':'Informazione medica', Naturalization:'Naturalizzazione', Probate:'Successione', Ordination:'Ordinazione' };
 const nomeEvento = t => EV_IT[t] || t || 'Evento';
 
 function nomePrimario(p) { const n = figli(p, 'name'); return n.find(x => x.getAttribute('alt') !== '1') || n[0] || null; }
@@ -632,6 +632,24 @@ const op = {
   scollegaGenitore(fid, pid) {
     const f = famiglia(fid), p = persona(pid);
     for (const s of ['father','mother']) if (linkUno(f, s) === p) togliGenitore(f, s);
+    pulisci();
+  },
+  /** toglie il legame genitore-figlio di QUESTO figlio: fratelli e coppia restano com'erano */
+  sciogliGenitore(cid, pid) {
+    const c = persona(cid), p = persona(pid);
+    for (const f of linkDi(c, 'childof')) {
+      const s = ['father', 'mother'].find(s => linkUno(f, s) === p); if (!s) continue;
+      const altroPosto = s === 'father' ? 'mother' : 'father', altro = linkUno(f, altroPosto), attr = altroPosto === 'father' ? 'frel' : 'mrel';
+      const rel = figli(f, 'childref').find(r => r.getAttribute('hlink') === H(c)).getAttribute(attr);
+      if (!altro) { togliFiglio(f, c); continue; }
+      if (bambini(f).length === 1 && f.getElementsByTagName('eventref').length === 0 && f.getElementsByTagName('noteref').length === 0) { togliGenitore(f, s); continue; }
+      togliFiglio(f, c);
+      let sola = linkDi(altro, 'parentin').find(x => { const g = genitori(x); return Object.values(g).filter(Boolean).length === 1 && linkUno(x, altroPosto) === altro; });
+      if (!sola) { sola = creaFamiglia(); mettiGenitore(sola, altroPosto, altro); figlio(sola, 'rel').setAttribute('type', 'Unknown'); }
+      mettiFiglio(sola, c);
+      if (rel) figli(sola, 'childref').find(r => r.getAttribute('hlink') === H(c)).setAttribute(attr, rel);
+      tocca(sola);
+    }
     pulisci();
   },
   elimina(pid) {

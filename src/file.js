@@ -144,7 +144,7 @@ scuroSistema.addEventListener('change', () => applicaTema(TEMA));
 function dlgGuida() {
   const t = (titolo, righe) => `<h3>${titolo}</h3><table class="rl">${righe.map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('')}</table>`;
   dlg('Come si usa', t('Muoversi nell\'albero', [
-    ['Assistente ✨', '<b>＋</b> nuova chat, <b>🕘</b> conversazioni precedenti (le ultime 10, solo in questo browser), <b>⚙</b> impostazioni con <b>elenco dei modelli</b>'],
+    ['Assistente ✨', '<b>＋</b> nuova chat, <b>↺</b> conversazioni precedenti (le ultime 10, solo in questo browser), <b>⚙</b> impostazioni con <b>elenco dei modelli</b>'],
     ['Telegram', 'con un <b>tuo bot</b> e un <b>chat id</b>: <b>backup a ogni modifica</b> e pulsante <b>«Recupera l\'ultimo file»</b>. I dati vanno sui server di Telegram'],
     ['Stampe d\'arte', 'alberi illustrati, costellazioni, attestati <b>decorativi</b> in stile classico, medievale o futuristico: <b>stampa</b>, PNG o SVG.'],
     ['Unisci database', 'unisce anche database <b>di persone diverse</b>: ti propone <b>chi corrisponde a chi</b> con una percentuale, confermi un aggancio e i parenti seguono. Sui dati diversi scegli tu o attivi la <b>scelta automatica</b>. Il valore scartato resta in una nota <b>«prima era…»</b>. Nasce un <b>nuovo file</b>'],
@@ -212,7 +212,7 @@ function dopoModifica(label) {
 function mostraApp() {
   $('#start').hidden = true; $('#app').hidden = false;
   AI.azzera(); $('#aib0').hidden = false;
-  ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = 'nuclei';
+  ME = FOCUS = CENTRO = null; CALC = { a: null, b: null }; VB = null; ULTIMA_CHIAVE = ''; VIEW = vistaRicordata();
   $('#nomefile').textContent = G.S.nomeFile;
   SALVA.a = 0; SALVA.ultimaCopia = 0; SALVA.auto = null; SALVA.errore = null; azzeraUnione(); TG.azzera(); STAMPE.azzera();
   aggiorna(); statoSalvataggio();
@@ -310,7 +310,8 @@ function avvio() {
   $('#aib0').onclick = AI.apri;
   $('#undo').onclick = () => { G.annulla(); aggiorna(); };
   $('#redo').onclick = () => { G.ripeti(); aggiorna(); };
-  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
+  INTERFACCIA.collega();
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { ricordaVista(b.dataset.v); setView(b.dataset.v); } });
 
   window.addEventListener('beforeunload', e => {
     if (!nonSalvato()) return;
@@ -348,7 +349,7 @@ function avvio() {
       else if (a === 'ramo') { VIEW = 'misura'; centra(FOCUS); }
       else if (a === 'desel') deseleziona();
       else if (a === 'foglio') apriScheda(!SCHEDA_APERTA);
-      else if (a === 'svg') salvaSvg();
+      else if (a === 'svg') salvaImmagine();
       else if (a === 'csv') esportaCsv();
       else if (a === 'calc') { CALC = { a: ME, b: FOCUS }; setView('calc'); }
       else if (a === 'me') rendiPrincipale(FOCUS);
