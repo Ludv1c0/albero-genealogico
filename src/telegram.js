@@ -79,10 +79,11 @@ function invia(c) {
   S.coda = S.coda.catch(() => {}).then(async () => {
     // se nel frattempo qualcun altro ha mandato una versione piu' nuova, non la si scavalca
     if (await controlla(c)) return;
-    const n = G.S.modifiche, quando = ultimaModifica(G.S.doc), persone = Object.keys(DB.people).length;
+    const n = G.S.modifiche, quando = ultimaModifica(G.S.doc);
     const { blob, nome } = await G.esporta();
+    const firma = impronta();                // del contenuto appena impacchettato
     const file = nome.replace('_mod_', '_backup_');
-    const m = await api(c.token, 'sendDocument', modulo({ chat_id: c.chat, caption: 'Backup albero genealogico · ' + persone + ' persone · ' + new Date().toLocaleString('it-IT'),
+    const m = await api(c.token, 'sendDocument', modulo({ chat_id: c.chat, caption: ('Backup albero genealogico · ' + new Date().toLocaleString('it-IT') + '\n' + riepilogoTesto()).slice(0, 1024),
       disable_notification: 'true', document: new File([blob], file, { type: 'application/gzip' }) }));
     // il bot non riceve i propri messaggi: senza fissaggio il file appena inviato va ricordato qui
     if (m.document) { const s = leggi(); if (s.chat === c.chat) { s.visto = { doc: m.document, data: m.date }; scrivi(s); } }
@@ -92,6 +93,9 @@ function invia(c) {
     try { await api(c.token, 'pinChatMessage', modulo({ chat_id: c.chat, message_id: m.message_id, disable_notification: 'true' })); }
     catch (e) { senzaFissare = true; }           // bot non amministratore: il file e' comunque nella chat
     if (!senzaFissare) { const s = leggi(); if (s.chat === c.chat) { s.fissati = [m.message_id]; scrivi(s); } }
+    // la notifica di fissaggio arriva un attimo dopo
+    if (!senzaFissare) for (const attesa of [2000, 7000]) setTimeout(() => { if (leggi().token === c.token) pulisciAvvisi(c).catch(() => {}); }, attesa);   // se intanto il bot è stato scollegato, niente
+    { const s = leggi(); if (s.chat === c.chat) { s.inviato = firma; scrivi(s); } }
     S.inviate = S.allineate = n; S.base = quando; S.ora = Date.now();
     if (m.document) annota(m.document, quando); S.errore = avviso;
     S.stato = senzaFissare ? 'Backup inviato ma non fissato in alto (il bot non è amministratore): ' + file : 'Ultimo backup inviato: ' + file; pulsante();
@@ -102,6 +106,47 @@ function invia(c) {
     throw e;
   });
   return S.coda;
+}
+/** riconosce se il contenuto è lo stesso già inviato (un numero calcolato dal file, non il file) */
+function impronta() {
+  const t = G.xml(); let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  return t.length + ':' + (h >>> 0).toString(36);
+}
+function avvisino(testo) {
+  document.querySelectorAll('.avvisino').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'avvisino'; d.setAttribute('role', 'status'); d.textContent = testo;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 5000);
+}
+/** se il file è identico all'ultimo inviato si chiede conferma; «OK» si può premere dopo 3 secondi */
+function chiediReinvio() {
+  return new Promise(ok => {
+    dlg('Inviare di nuovo?', `<p>Questo database è identico all’ultimo già inviato su Telegram.</p>
+      <div class="azioni"><button class="btn" id="rno">Annulla</button><button class="btn primary" id="rsi" disabled>OK (3)</button></div>`, () => {
+      const si = document.getElementById('rsi'), finestra = document.getElementById('dlg');
+      let n = 3, chiuso = false;
+      const fine = v => { if (chiuso) return; chiuso = true; clearInterval(conto); guardia.disconnect(); if (si.isConnected) chiudiDlg(); ok(v); };
+      const conto = setInterval(() => { if (--n > 0) si.textContent = 'OK (' + n + ')'; else { si.textContent = 'OK'; si.disabled = false; clearInterval(conto); } }, 1000);
+      const guardia = new MutationObserver(() => { if (!si.isConnected || finestra.hidden) fine(false); });      // chiusa con ×
+      guardia.observe(finestra, { childList: true, attributes: true });
+      si.onclick = () => fine(true);
+      document.getElementById('rno').onclick = () => fine(false);
+    });
+  });
+}
+let salvando = false;
+/** il tasto «Salva»: un invio per volta, mai un doppione senza volerlo */
+async function salva() {
+  if (salvando) return avvisino(I18N.t('Invio già in corso…'));
+  salvando = true;
+  const tasto = document.getElementById('tgsalvaora');
+  try {
+    if (leggi().inviato === impronta() && !await chiediReinvio()) return;
+    if (tasto) tasto.disabled = true;
+    const prima = S.ora;
+    await inviaOra();
+    if (S.ora !== prima) avvisino(I18N.t('✓ Inviato su Telegram'));
+  } finally { salvando = false; if (tasto) tasto.disabled = false; }
 }
 function manda() { S.timer = null; if (attivo() && G.aperto() && G.S.modifiche !== S.inviate) invia(leggi()).catch(() => { /* gia' segnalato */ }); }
 /** dopo ogni modifica: un solo invio quando ci si ferma per qualche secondo */
@@ -140,6 +185,21 @@ async function avvisaLimiti(c) {
   nota(testo);
 }
 /** database Gramps presenti nella chat, dal piu' recente: fissato, mandati al bot, ultimo gia' incontrato */
+/** toglie le notifiche «… ha fissato …» create da questo bot quando fissa un backup (serve il permesso «Elimina messaggi»).
+    Si cancella solo il messaggio di servizio che Telegram stesso indica: scritto dal bot e riferito a un file di albero. */
+const avvisiTolti = new Set();
+async function pulisciAvvisi(c, aggiornamenti) {
+  const io = +String(c.token).split(':')[0];
+  for (const u of aggiornamenti || await api(c.token, 'getUpdates?limit=100&offset=-100')) {
+    const m = u.message;
+    if (!m || !m.pinned_message || !m.from || m.from.id !== io || !stessaChat(m.chat, c.chat) || !eGramps(m.pinned_message.document)) continue;
+    const chiave = m.chat.id + ':' + m.message_id;
+    if (avvisiTolti.has(chiave)) continue;
+    avvisiTolti.add(chiave);
+    try { await api(c.token, 'deleteMessage', modulo({ chat_id: m.chat.id, message_id: m.message_id })); }
+    catch (e) { /* senza il permesso la notifica resta: il backup non ne risente */ }
+  }
+}
 async function candidati(c) {
   const trovati = [];
   const chat = await api(c.token, 'getChat?chat_id=' + encodeURIComponent(c.chat));
@@ -149,6 +209,7 @@ async function candidati(c) {
     const nuovi = await api(c.token, 'getUpdates?limit=100&offset=-100');
     const trasloco = nuovi.map(u => u.message).find(m => m && m.migrate_to_chat_id && stessaChat(m.chat, c.chat));
     if (trasloco) { spostata(c.chat, String(trasloco.migrate_to_chat_id)); c = Object.assign({}, c, { chat: String(trasloco.migrate_to_chat_id) }); }
+    pulisciAvvisi(c, nuovi).catch(() => {});
     for (const u of nuovi) {
       const m = u.message || u.channel_post;
       if (m && eGramps(m.document) && stessaChat(m.chat, c.chat)) trovati.push({ doc: m.document, data: m.date });
@@ -336,7 +397,7 @@ function maschera() {
     <details class="tgaiuto" open><summary><b>Mini guida (5 passi)</b></summary><ol>
       <li><b>Crea il bot.</b> In Telegram apri <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather ↗</a>, scrivi <b>/newbot</b>, scegli un nome: ti dà il <b>token</b>. Incollalo qui sotto.</li>
       <li><b>Scegli la chat.</b> <em>Solo tu:</em> apri il tuo bot e scrivigli «ciao». <em>Con altri:</em> crea un gruppo e aggiungi il bot.</li>
-      <li><b>Solo per i gruppi: disattiva la privacy del bot.</b> In @BotFather: <b>/setprivacy</b> → scegli il bot → <b>Disable</b>. Poi <b>togli e rimetti</b> il bot nel gruppo e, <b>se puoi</b>, rendilo <b>amministratore</b>: così fissa i backup. <b>Funziona anche senza</b>.</li>
+      <li><b>Solo per i gruppi: disattiva la privacy del bot.</b> In @BotFather: <b>/setprivacy</b> → scegli il bot → <b>Disable</b>. Poi <b>togli e rimetti</b> il bot nel gruppo e, <b>se puoi</b>, rendilo <b>amministratore</b>: così fissa i backup. Con il permesso <b>«Elimina messaggi»</b> toglie anche le notifiche «ha fissato…». <b>Funziona anche senza</b>.</li>
       <li>Premi <b>«Trova il chat id»</b>.</li>
       <li>Lascia la spunta su «Invia un backup» e salva.</li></ol>
       <p><b>Se nella chat c'è un file più nuovo del tuo, vince quello</b> (anche se mandato da un'altra persona): viene caricato e le tue modifiche non inviate sono scaricate come copia.</p>
@@ -431,5 +492,5 @@ async function togliVecchiFissati(c, nuovo, ricordati) {
 async function inviaOra() { await invia(collegato()); if (S.errore) throw new Error(S.errore); return { ok: true, stato: S.stato }; }
 async function recuperaCollegato() { const t = await ultimo(collegato()); if (!t) throw new Error('Nessun database nella chat.'); const c = collegato(); await apri(await scaricaDa(c, t)); return { caricato: G.S.nomeFile }; }
 
-return { togliVecchiFissati, inviaOra, recuperaCollegato, apriUltimo, aperto, controlla, sorveglia, maschera, programma, azzera, pulsante, recupera, ultimo, attivo, S };
+return { salva, togliVecchiFissati, inviaOra, recuperaCollegato, apriUltimo, aperto, controlla, sorveglia, maschera, programma, azzera, pulsante, recupera, ultimo, attivo, S };
 })();

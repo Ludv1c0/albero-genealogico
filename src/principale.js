@@ -12,7 +12,7 @@ function aggiorna() {
   CENTRO = ok(CENTRO) ? CENTRO : FOCUS;
   if (!ok(CALC.a)) CALC.a = null;
   if (!ok(CALC.b)) CALC.b = null;
-  stats(); render();
+  stats(); mostraRiassunto(); render();
 }
 
 // deselezione: ricorda CHI era selezionato; se la selezione cambia in qualunque modo, torna il pannello

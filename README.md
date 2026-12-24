@@ -43,10 +43,17 @@ entered in the same way. The **full screen** button next to + and − gives the 
 
 ## The family through time
 
-A film of the family: people appear at birth, couples and step or adoptive links when they begin (never
-before both people exist), ended relationships break apart, and those who die fade. **Play**, pause,
-drag the slider or type a year; choose a starry or parchment style; **Export video** records it in your
-browser and downloads the file. Missing dates are estimated and drawn dashed.
+A film of the family, **one event at a time**: births, couples, step or adoptive links, separations and
+deaths, each with its own moment on screen. Events of the same year are shown in a plausible order.
+
+- The camera flies to where the event happens and keeps it clear of the captions. Choose the movement:
+  smooth, wide panorama, close-ups, fixed-zoom tracking or cinema cuts; or keep the whole family in view.
+- Start from the beginning or from **one person**; go forward, backwards, back then forward, or forward
+  then back. **Play**, **Reverse**, pause, drag the slider or type a year.
+- **Full screen** (Esc to leave), starry or parchment style, four speeds.
+- **Export video** records it in your browser and downloads the file.
+
+Ended relationships break apart and those who die fade. Missing dates are estimated and drawn dashed.
 
 ## Make room
 
@@ -279,6 +286,15 @@ The database is then sent after every change and pinned.
 
 **When backups are sent.** Automatically every *N* changes (you choose *N*; 1 by default), and at any
 moment with the **Save** button next to **Telegram**, which also shows how many changes are waiting.
+If nothing changed since the last file sent, it asks first (**OK** becomes clickable after 3 seconds); a
+short pop-up confirms each delivery.
+
+**Recognising a backup.** Each message lists when the tree was last modified and how many people,
+families, events, dates, notes, photos, sources and places it holds. The same summary appears under the
+title and file name (hidden on small screens).
+
+**Cleaning service notices.** If the bot also has the “delete messages” right, it removes the “pinned a
+message” notices produced by its own backups. Nothing else is deleted.
 
 **Permissions in one click.** In the Telegram settings, **“Check and grant permissions”** makes the
 browser ask for access, then lists what works and how to fix the rest (bridge, group privacy,

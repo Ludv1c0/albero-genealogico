@@ -208,6 +208,32 @@ function dopoModifica(label) {
   TG.programma();
 }
 
+// ---------------------------------------------------------------- che cosa c'è nel file
+/** conteggi e ultima modifica, per riconoscere a colpo d'occhio un salvataggio */
+function riepilogo() {
+  const doc = G.S.doc, quanti = (...nomi) => nomi.reduce((s, n) => s + doc.getElementsByTagName(n).length, 0);
+  let ultima = 0;
+  for (const e of doc.getElementsByTagName('*')) { const c = +e.getAttribute('change'); if (c > ultima) ultima = c; }
+  const voci = [['persone', quanti('person'), true], ['famiglie', quanti('family'), true], ['eventi', quanti('event'), true],
+    ['date', quanti('dateval', 'daterange', 'datespan', 'datestr'), true], ['note', quanti('note'), true], ['foto e documenti', quanti('object'), true],
+    ['fonti', quanti('source')], ['citazioni', quanti('citation')], ['luoghi', quanti('placeobj')]].filter(v => v[1] || v[2]);
+  return { voci, modificato: ultima ? new Date(ultima * 1000) : null };
+}
+const quandoBreve = d => d.toLocaleString(I18N.codice, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function riepilogoTesto() {
+  const r = riepilogo();
+  return (r.modificato ? I18N.t('modificato il') + ' ' + quandoBreve(r.modificato) + '\n' : '') + r.voci.map(v => v[1] + ' ' + I18N.t(v[0])).join(' · ');
+}
+function mostraRiassunto() {
+  const box = $('#riassunto'); if (!box || !G.aperto()) return;
+  const r = riepilogo(), nodi = [];
+  const pezzo = testo => { const s = document.createElement('span'); s.textContent = testo; nodi.push(s); };
+  r.voci.forEach((v, i) => pezzo((i ? ' · ' : '') + v[1] + ' ' + I18N.t(v[0])));
+  if (r.modificato) pezzo(' — ' + I18N.t('modificato il') + ' ' + quandoBreve(r.modificato));
+  box.replaceChildren(...nodi);
+  box.title = riepilogoTesto();
+}
+
 // ---------------------------------------------------------------- apertura e chiusura
 function mostraApp() {
   $('#start').hidden = true; $('#app').hidden = false;
@@ -286,7 +312,7 @@ function avvio() {
   applicaTema(salvato);
   $('#tema').onclick = cambiaTema; $('#tema0').onclick = cambiaTema;
   $('#guida').onclick = dlgGuida; $('#guida0').onclick = dlgGuida;
-  $('#tg').onclick = TG.maschera; $('#tgsalvaora').onclick = () => TG.inviaOra().catch(e => setBanner(e.message, true)); $('#tg0').onclick = TG.maschera; $('#tg0apri').onclick = TG.apriUltimo; TG.pulsante();
+  $('#tg').onclick = TG.maschera; $('#tgsalvaora').onclick = () => TG.salva().catch(e => setBanner(e.message, true)); $('#tg0').onclick = TG.maschera; $('#tg0apri').onclick = TG.apriUltimo; TG.pulsante();
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || $('#app').hidden || !$('#dlg').hidden || !$('#aip').hidden) return;
     if (e.target.matches && e.target.matches('input,textarea,select')) return;

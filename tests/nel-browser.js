@@ -578,10 +578,42 @@
       t('ogni 3 modifiche: con 2 non invia e il tasto le conta', invii === 0 && /\(2\)/.test(tasto.textContent), invii + ' ' + tasto.textContent);
       api('nuova_persona', { dati: nuova('Tre', 'F') }); await attesa();
       t('ogni 3 modifiche: alla terza invia', invii === 1 && !/\(/.test(tasto.textContent), invii + ' ' + tasto.textContent);
+      { const rt = riepilogoTesto(), testa = document.getElementById('riassunto').textContent;
+        t('riassunto: persone, date, note, foto e data di modifica', /modificato il \d\d\/\d\d\/\d{4}/.test(rt) && /\d+ persone/.test(rt) && /\d+ date/.test(rt) && /\d+ note/.test(rt) && /\d+ foto e documenti/.test(rt), rt);
+        t('riassunto sotto il titolo e il nome del file, aggiornato', testa.includes(Object.keys(DB.people).length + ' persone'), testa); }
       api('nuova_persona', { dati: nuova('Quattro', 'F') }); tasto.click(); await new Promise(r => setTimeout(r, 1500));
       t('Salva: invia subito', invii === 2, invii);
+      t('Salva: compare l\'avviso di invio riuscito', /Inviato su Telegram/.test((document.querySelector('.avvisino') || {}).textContent || ''));
+      await new Promise(r => setTimeout(r, 5200));
+      t('Salva: l\'avviso sparisce dopo 5 secondi', !document.querySelector('.avvisino'));
+      tasto.click(); await new Promise(r => setTimeout(r, 300));
+      const ok3 = document.getElementById('rsi');
+      t('Salva due volte lo stesso file: chiede conferma, OK spento col conto alla rovescia', !!ok3 && ok3.disabled && /3/.test(ok3.textContent) && invii === 2, invii);
+      document.getElementById('rno').click(); await new Promise(r => setTimeout(r, 500));
+      t('Salva: annullando non si invia nulla', invii === 2 && document.getElementById('dlg').hidden, invii);
+      tasto.click(); await new Promise(r => setTimeout(r, 3400));
+      const ok4 = document.getElementById('rsi');
+      t('Salva: dopo 3 secondi OK si può premere', !!ok4 && !ok4.disabled);
+      ok4.click(); await new Promise(r => setTimeout(r, 1500));
+      t('Salva: confermando si reinvia', invii === 3, invii);
       localStorage.removeItem('albero-telegram'); TG.azzera(); TG.pulsante(); window.fetch = vero;
       t('Salva: senza bot collegato il tasto non c\'è', tasto.hidden);
+    }
+    {
+      // ---- le notifiche «ha fissato» create dal bot vengono tolte, le altre no
+      const vero = window.fetch, tolte = [];
+      const ok = x => new Response(JSON.stringify({ ok: true, result: x }), { headers: { 'content-type': 'application/json' } });
+      const serv = (id, da, file) => ({ message: { message_id: id, date: 1, chat: { id: 5 }, from: { id: da }, pinned_message: { message_id: 1, document: { file_unique_id: 'p' + id, file_id: 'f', file_name: file } } } });
+      window.fetch = async (u, o) => {
+        if (/getUpdates/.test(u)) return ok([serv(11, 123, 'a.gramps'), serv(12, 999, 'a.gramps'), serv(13, 123, 'foto.jpg'), { message: { message_id: 14, date: 1, chat: { id: 5 }, from: { id: 123 }, text: 'x' } }]);
+        if (/deleteMessage/.test(u)) { tolte.push(+o.body.get('message_id')); return ok(true); }
+        if (/getChat\?/.test(u)) return ok({ type: 'supergroup' });
+        return ok(true);
+      };
+      localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));
+      await TG.controlla({ token: '123:abc', chat: '5' }); await new Promise(r => setTimeout(r, 800));
+      t('si cancella solo la notifica di fissaggio del bot su un file di albero', tolte.length === 1 && tolte[0] === 11, tolte);
+      localStorage.removeItem('albero-telegram'); TG.azzera(); TG.pulsante(); window.fetch = vero;
     }
     {
       // ---- menu del tasto destro, più partner, più di due genitori, coppie dello stesso sesso
@@ -777,6 +809,43 @@
       dlgEvento('person', ME, null, chiudiDlg);
       t('e poi compare nella tendina', [...document.getElementById('et').options].some(o => o.value === 'Pellegrinaggio'));
       chiudiDlg(); await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- filmato: camera, verso, partenza, ordine, schermo intero
+      const tenuto = G.xml(); setView('tempo');
+      const d = TEMPO.dati(), ev = d.eventi.filter(e => e.c !== '✂');
+      const anni = {}; d.eventi.forEach(e => (anni[Math.floor(e.t)] = anni[Math.floor(e.t)] || []).push(e.t));
+      t('avvenimenti dello stesso anno in ordine, senza sovrapporsi', Object.values(anni).some(l => l.length > 1) && Object.values(anni).every(l => new Set(l.map(x => x.toFixed(4))).size >= l.length - 1));
+      const S = TEMPO.sicura;
+      for (const cam of TEMPO.camere) {
+        TEMPO.scegli({ camera: cam, segui: 'vivi', partenza: '' });
+        const fuori = ev.filter(e => e.chi.some(id => { const r = TEMPO.riquadroDi(id, e.t + 1e-6); return r.x0 < S.x0 - 30 || r.x1 > S.x1 + 30 || r.y0 < S.y0 - 30 || r.y1 > S.y1 + 30; }));
+        t('camera «' + cam + '»: gli avvenimenti restano nel riquadro libero', fuori.length <= ev.length * 0.03, fuori.length + '/' + ev.length);
+      }
+      TEMPO.scegli({ camera: 'fluida' });
+      {
+        const ist = d.istanti, distanze = ist.slice(1).map((x, i) => TEMPO.orologio(x) - TEMPO.orologio(ist[i]));
+        t('un avvenimento per volta: ciascuno ha almeno un momento tutto suo', Math.min(...distanze) >= 1.49, Math.min(...distanze));
+        const sbagliati = ist.filter(x => { const chi = TEMPO.primoPiano(x + 1e-6), suoi = d.eventi.filter(e => e.t === x).flatMap(e => e.chi); return !chi || chi.length !== new Set(suoi).size || !suoi.every(i => chi.includes(i)); });
+        t('in primo piano c\'è solo quello che sta succedendo', !sbagliati.length, sbagliati.length);
+      }
+      const uno = ev.find(e => e.c === '✶' && e.t > d.da + 20 && e.t < d.a - 25);
+      t('lo zoom si avvicina agli avvenimenti', (() => { const vicino = TEMPO.riquadroDi(uno.chi[0], uno.t).s; TEMPO.scegli({ segui: 'tutti' }); const lontano = TEMPO.riquadroDi(uno.chi[0], uno.t).s; TEMPO.scegli({ segui: 'vivi' }); return vicino > lontano * 1.3; })());
+      const $v = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change')); };
+      $v('tpart', ME); $v('tverso', 'ia');
+      const p = TEMPO.percorso(), nato = p[0].da;              // un momento dopo la nascita: la si vede comparire
+      t('da una persona: prima indietro poi avanti', p.length === 2 && p[0].da === nato && p[0].a < nato && p[1].da === nato && p[1].a > nato && nato >= TEMPO.dati().nodi.get(ME).nato && Math.abs(TEMPO.stato().T - nato) < 0.01);
+      document.getElementById('tplay').click(); await new Promise(r => setTimeout(r, 500)); document.getElementById('tplay').click();
+      t('il primo tratto va indietro', TEMPO.stato().T < nato, TEMPO.stato().T - nato);
+      TEMPO.vai(2000); document.getElementById('tinv').click(); await new Promise(r => setTimeout(r, 500)); const q = TEMPO.stato(); document.getElementById('tinv').click();
+      t('tasto indietro: il tempo torna indietro', q.inverso && q.T < 2000, q.T);
+      document.getElementById('tintero').click();
+      const c = document.querySelector('.card.tempo'), r = c.getBoundingClientRect();
+      t('filmato a schermo intero', c.classList.contains('intero') && r.width >= innerWidth - 2 && r.height >= innerHeight - 2);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      t('Esc esce dallo schermo intero', !c.classList.contains('intero'));
+      TEMPO.scegli({ partenza: '', verso: 'avanti' }); setView('nuclei');
+      await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
     }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
