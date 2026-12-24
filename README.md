@@ -253,6 +253,10 @@ your device: allow it, or the bridge cannot be reached.
 A bot also never sees what **it** sent itself, nor what other bots sent, unless the message is pinned.
 If a script posts your files with the same bot, pin them or forward them in the chat.
 
+**Only the latest tree stays pinned.** When the bot may pin, before pinning a new backup it unpins the
+older database files (`.gramps` / `.gpkg`) that it sent itself. Other pinned messages, including other
+people’s, are left alone.
+
 **Recommended:** make the bot an administrator with the “pin messages” right (the group-wide
 permission is not enough for bots). Without pinning, the backups it sends **cannot be found from another device**.
 

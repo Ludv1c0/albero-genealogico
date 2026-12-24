@@ -317,6 +317,26 @@
       await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(500);
       t('un albero estraneo non sostituisce il mio', G.S.nomeFile === 'locale.gramps' && /DIVERSO/.test($id('banner').textContent), G.S.nomeFile);
       chiudiDlg();
+      {
+        // ---- resta fissato solo l'ultimo database del bot
+        const prima = window.fetch, rispondi = x => new Response(JSON.stringify({ ok: true, result: x }), { headers: { 'content-type': 'application/json' } });
+        const msg = (id, chi, nome) => ({ message_id: id, date: 1700000000 + id, from: { id: chi }, document: nome ? { file_name: nome, file_unique_id: 'x' + id, file_id: 'f' + id } : undefined, text: nome ? undefined : 'ciao' });
+        const giro = async (fissati, admin) => {
+          const tolti = [];
+          window.fetch = async (u, o) => {
+            if (/getChatMember/.test(u)) return rispondi({ status: admin ? 'administrator' : 'member', can_pin_messages: admin });
+            if (/getChat\?/.test(u)) return rispondi({ type: 'supergroup', pinned_message: fissati.filter(m => !tolti.includes(m.message_id)).sort((a, b) => b.date - a.date)[0] });
+            if (/unpinChatMessage/.test(u)) { tolti.push(+o.body.get('message_id')); return rispondi(true); }
+            return prima(u, o);
+          };
+          await TG.togliVecchiFissati({ token: '123:abc', chat: '5' }, 999); return tolti.join();
+        };
+        const base = [msg(1, 123, null), msg(2, 77, 'altro.gramps'), msg(3, 123, 'a_backup.gramps'), msg(4, 123, 'b_backup.gpkg')];
+        t('fissati: toglie i vecchi database del bot e si ferma al file di un altro', await giro(base, true) === '4,3');
+        t('fissati: documenti che non sono database restano', await giro([msg(5, 123, 'a.gramps'), msg(6, 123, 'note.pdf')], true) === '');
+        t('fissati: senza diritti di amministratore non tocca nulla', await giro(base, false) === '');
+        window.fetch = prima;
+      }
       // ---- bot non amministratore: invia, non fissa, dice fin dove vede
       const conLimiti = window.fetch, risposta = x => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
       fissato = null; localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));

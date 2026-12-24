@@ -78,6 +78,7 @@ function invia(c) {
     if (m.document) { const s = leggi(); if (s.chat === c.chat) { s.visto = { doc: m.document, data: m.date }; scrivi(s); } }
     let senzaFissare = false;
     let avviso = blob.size > LIMITE ? 'Il file supera 20 MB: Telegram lo conserva ma da qui non si potrà recuperare.' : '';
+    try { await togliVecchiFissati(c, m.message_id); } catch (e) { /* riordino facoltativo: il backup e' gia' nella chat */ }
     try { await api(c.token, 'pinChatMessage', modulo({ chat_id: c.chat, message_id: m.message_id, disable_notification: 'true' })); }
     catch (e) { senzaFissare = true; }           // bot non amministratore: il file e' comunque nella chat
     S.inviate = S.allineate = n; S.base = quando; S.ora = Date.now();
@@ -384,8 +385,26 @@ async function apriUltimo() {
 }
 
 const collegato = () => { const c = leggi(); if (!c.token || !c.chat) throw new Error('Telegram non è collegato: l\'utente deve farlo dal pulsante Telegram.'); return c; };
+/** tiene fissato solo l'ultimo albero: toglie dai fissati i vecchi DATABASE mandati dal bot.
+    Testi, foto, altri file e cio' che hanno fissato gli altri restano. Solo se il bot puo' fissare. */
+async function togliVecchiFissati(c, nuovo) {
+  const io = +c.token.split(':')[0];
+  let chat = await api(c.token, 'getChat?chat_id=' + encodeURIComponent(c.chat));
+  if (chat.type !== 'private') {
+    const m = await api(c.token, 'getChatMember?chat_id=' + encodeURIComponent(c.chat) + '&user_id=' + io);
+    if (!(m.status === 'creator' || (m.status === 'administrator' && (m.can_pin_messages || m.can_edit_messages)))) return;
+  }
+  // Telegram mostra un fissato alla volta (il piu' recente): tolto quello, compare il precedente
+  for (let i = 0; i < 30; i++) {
+    const p = chat.pinned_message;
+    if (!p || p.message_id === nuovo || !p.from || p.from.id !== io || !p.document || !/\.(gramps|gpkg)$/i.test(p.document.file_name || '')) return;
+    await api(c.token, 'unpinChatMessage', modulo({ chat_id: c.chat, message_id: p.message_id }));
+    chat = await api(c.token, 'getChat?chat_id=' + encodeURIComponent(c.chat));
+    if (chat.pinned_message && chat.pinned_message.message_id === p.message_id) return;     // non si e' tolto: basta
+  }
+}
 async function inviaOra() { await invia(collegato()); if (S.errore) throw new Error(S.errore); return { ok: true, stato: S.stato }; }
 async function recuperaCollegato() { const t = await ultimo(collegato()); if (!t) throw new Error('Nessun database nella chat.'); const c = collegato(); await apri(await scaricaDa(c, t)); return { caricato: G.S.nomeFile }; }
 
-return { inviaOra, recuperaCollegato, apriUltimo, aperto, controlla, sorveglia, maschera, programma, azzera, pulsante, recupera, ultimo, attivo, S };
+return { togliVecchiFissati, inviaOra, recuperaCollegato, apriUltimo, aperto, controlla, sorveglia, maschera, programma, azzera, pulsante, recupera, ultimo, attivo, S };
 })();
