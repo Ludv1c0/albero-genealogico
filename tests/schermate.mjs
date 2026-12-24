@@ -35,7 +35,8 @@ try {
     ['07-elenco-ricerca', `chiudiDlg();setView('liste')`],
     ['08-relazioni', `setView('rel');setTimeout(()=>document.querySelector('#rtab').closest('.card').scrollIntoView(),50)`],
     ['09-gradi-parentela', `CALC={a:W,b:(Object.values(DB.people).find(p=>p.id!==W&&p.n.startsWith('Victoria'))||Object.values(DB.people)[1]).id};setView('calc');window.scrollTo(0,0)`],
-    ['10-assistente', `setView('nuclei');window.scrollTo(0,0);document.getElementById('aib0').click()`]
+    ['10-assistente', `setView('nuclei');window.scrollTo(0,0);document.getElementById('aib0').click()`],
+    ['11-scura', `document.getElementById('aib0').click();document.documentElement.dataset.theme='dark';document.getElementById('tema').textContent='☾ Tema: scuro';setView('antenati')`]
   ];
   for (const [n, e] of scena) { await val(e + ';setBanner(\'\');1'); await foto(n); }
   ws.close(); console.log('ok');

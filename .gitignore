@@ -14,4 +14,4 @@ node_modules/
 
 # documentazione e schermate: restano solo in locale, non si pubblicano
 *.md
-docs/
+!README.md
