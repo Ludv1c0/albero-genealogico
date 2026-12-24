@@ -1,4 +1,5 @@
-// Schermate per il README, da un albero dimostrativo (MAI dati privati). Uso: node tests/schermate.mjs <file.gramps>
+// Schermate (in inglese) per il README, SOLO dal database di fantasia (MAI dati veri). Uso: node tests/schermate.mjs
+// Prima: python3 -I demo/genera.py
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,8 +25,10 @@ try {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await send('Page.navigate', { url: 'file://' + path.join(radice, 'albero-genealogico.html') });
   await dorme(1500);
+  await val(`localStorage.setItem('albero-lingua','en');location.reload();1`); await dorme(1500);
   await foto('01-avvio');
-  await val(`(async()=>{await Albero.carica(Uint8Array.from(atob(${JSON.stringify(readFileSync(process.argv[2]).toString('base64'))}),c=>c.charCodeAt(0)).buffer,'esempio.gramps');window.W=ME;centra(W);setBanner('');return 1})()`);
+  await val(`(async()=>{await Albero.carica(Uint8Array.from(atob(${JSON.stringify(readFileSync(path.join(radice, 'demo/famiglia_inventata.gramps')).toString('base64'))}),c=>c.charCodeAt(0)).buffer,'demo_family.gramps');window.W=ME;centra(W);setBanner('');return 1})()`);
+  await val(`window.cugino=id=>Object.keys(DB.people).find(p=>{const r=bloodRel(id,p);return r&&!r.self&&r.da===2&&r.db===2})||Object.keys(DB.people)[7];1`);
   await foto('02-nuclei');
   const scena = [
     ['03-antenati', `OPZ.generazioni=4;setView('antenati')`],
@@ -34,9 +37,9 @@ try {
     ['06-modifica', `chiudiDlg();dlgPersona(W)`],
     ['07-elenco-ricerca', `chiudiDlg();setView('liste')`],
     ['08-relazioni', `setView('rel');setTimeout(()=>document.querySelector('#rtab').closest('.card').scrollIntoView(),50)`],
-    ['09-gradi-parentela', `CALC={a:W,b:(Object.values(DB.people).find(p=>p.id!==W&&p.n.startsWith('Victoria'))||Object.values(DB.people)[1]).id};setView('calc');window.scrollTo(0,0)`],
+    ['09-gradi-parentela', `CALC={a:W,b:cugino(W)};setView('calc');window.scrollTo(0,0)`],
     ['10-assistente', `setView('nuclei');window.scrollTo(0,0);document.getElementById('aib0').click()`],
-    ['11-scura', `document.getElementById('aib0').click();document.documentElement.dataset.theme='dark';document.getElementById('tema').textContent='☾ Tema: scuro';setView('antenati')`]
+    ['11-scura', `document.getElementById('aib0').click();document.documentElement.dataset.theme='dark';setView('antenati')`]
   ];
   for (const [n, e] of scena) { await val(e + ';setBanner(\'\');1'); await foto(n); }
   // menu col tasto destro e telefono
@@ -51,9 +54,25 @@ try {
   await foto('15-telegram');
   await val(`chiudiDlg();document.querySelector('#side .ricerca').open=true;document.querySelector('#side .ricerca').scrollIntoView({block:'start'});setBanner('');1`);
   await foto('16-ricerche');
-  for (const [f, o] of [['17-stampa-medievale', "tipo:'albero',tema:'miniatura'"], ['18-stampa-futuro', "tipo:'costellazione',tema:'neon'"]]) {
-    await val(`STAMPE.imposta({${o}});setView('stampe');setBanner('');document.querySelector('#stanteprima').scrollIntoView({block:'start'});1`);
-    await foto(f);
+  const stampe = [['17-stampa-medievale', "tipo:'albero',tema:'miniatura',generazioni:3"], ['18-stampa-futuro', "tipo:'costellazione',tema:'neon',generazioni:4"],
+    ['19-filo', "tipo:'legame',tema:'pergamena',id2:cugino(W)"], ['20-fiume', "tipo:'fiume',tema:'botanico',generazioni:3"], ['21-casa', "tipo:'casa',tema:'pergamena',generazioni:2"],
+    ['22-calendario', "tipo:'calendario',tema:'botanico'"], ['23-carte', "tipo:'carte',tema:'araldico'"], ['24-nomi', "tipo:'nomi',tema:'notte'"], ['25-oca', "tipo:'oca',tema:'pergamena',generazioni:3"]];
+  await val(`document.getElementById('aib').style.display='none';1`).catch(()=>{});
+  await send('Runtime.evaluate',{expression:"document.head.insertAdjacentHTML('beforeend','<style id=senzaai>#aib{display:none!important}</style>')"});
+  for (const [f, o] of stampe) {
+    await val(`STAMPE.imposta({id:W,${o}});setView('stampe');setBanner('');1`);
+    // solo il disegno, intero
+    const r = await val(`(()=>{const e=document.querySelector('#stanteprima svg');e.scrollIntoView({block:'start'});const b=e.getBoundingClientRect();return {x:b.x,y:b.y+scrollY,width:b.width,height:b.height}})()`);
+    await dorme(350);
+    writeFileSync(path.join(out, f + '.png'), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true, clip: { ...r, scale: 1 } })).result.data, 'base64'));
   }
+  // unione di due database di fantasia
+  await val(`(async()=>{setView('unisci');await aggiungiFontiUnione([new File([Uint8Array.from(atob('${readFileSync(path.join(radice, 'demo/famiglia_cugini.gramps')).toString('base64')}'),c=>c.charCodeAt(0))],'cousins_family.gramps')]);setBanner('');window.scrollTo(0,0);return 1})()`);
+  await foto('14-unisci');
+  // altre lingue, anche da destra a sinistra
+  await val(`setView('nuclei');centra(ME);I18N.imposta('ar');setBanner('');window.scrollTo(0,0);1`);
+  await foto('26-arabo');
+  await val(`I18N.imposta('ja');STAMPE.imposta({tipo:'ventaglio',tema:'china',generazioni:3,id:W});setView('stampe');setBanner('');window.scrollTo(0,0);1`);
+  await foto('27-giapponese');
   ws.close(); console.log('ok');
 } finally { chrome.kill(); }

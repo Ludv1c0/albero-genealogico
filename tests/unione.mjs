@@ -33,7 +33,7 @@ const altro = db('zz', [P('m', 'Mario Giuseppe', 'Rossi', 'M', '1950', 2000), P(
 const copia = base.replace('val="1950-03-02"/>', 'val="1951-03-02"/>').replace(/(handle="_aaemario" change=")1000/, '$13000');
 
 const porta = 9500 + Math.floor(Math.random() * 90);
-const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--lang=it-IT', '--accept-lang=it-IT', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), 'about:blank'], { stdio: 'ignore' });
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0; const no = [], errori = [], domande = [];
 const t = (nome, vero, extra) => { if (vero) ok++; else no.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };

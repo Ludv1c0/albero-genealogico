@@ -260,8 +260,8 @@ function scheda(nodo, p) {
     <rect class="bg" width="${CW}" height="${CH}" rx="9" style="stroke:${col}"/>
     <rect x="6" y="8" width="5" height="${CH - 16}" rx="2.5" fill="${col}"/>
     ${sel ? `<g class="etichetta" transform="translate(8,-9)"><rect width="96" height="15" rx="7.5"/><text x="48" y="11">✔ SELEZIONATO</text></g>` : ''}
-    <text x="18" y="20" class="nm">${esc(taglia(h.vuota ? 'Sconosciuto/a' : (h.n || '?'), 20))}</text>
-    <text x="18" y="36" class="nm">${esc(taglia(h.s || '', 20))}</text>
+    <text x="18" y="20" class="nm" data-nt>${esc(taglia(h.vuota ? I18N.t('Sconosciuto/a') : (h.n || '?'), 20))}</text>
+    <text x="18" y="36" class="nm" data-nt>${esc(taglia(h.s || '', 20))}</text>
     <text x="18" y="51" class="an">${esc(taglia(anni(h), 24))}</text>
     ${nascosti ? `<g class="mini" data-centra="${h.id}" transform="translate(${CW - 14},${CH - 12})"><circle r="9"/><text y="4">⋯</text><title>Altri ${nascosti} parenti: centra qui</title></g>` : ''}
     ${sel ? `<g class="mini az" data-az="aggiungi" transform="translate(${CW / 2},${CH + 1})"><circle r="12"/><text y="5">+</text><title>Aggiungi parente</title></g>

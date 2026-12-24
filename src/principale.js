@@ -88,13 +88,13 @@ function sidePanel() {
   const relTxt = rel && rel.kind !== 'none' ? rel.label : '';
   const riga = (e, extra) => `<li><b>${esc(e.tn)}</b> · ${esc(fmtDate(e))}${e.p ? ' · ' + esc(placeName(e.p)) : ''}${extra || ''}${e.desc ? `<small>${esc(e.desc)}</small>` : ''}</li>`;
   const evs = p.ev.map(e => riga(e, e.ruolo !== 'Primary' ? ' · ruolo: ' + esc(e.ruolo) : '')).join('');
-  const unioni = p.fs.map(fid => { const f = F(fid), o = f.f === FOCUS ? f.m : f.f; return f.evd.map(e => riga(e, o ? ' · con ' + esc(fullName(P(o))) : '')).join(''); }).join('');
+  const unioni = p.fs.map(fid => { const f = F(fid), o = f.f === FOCUS ? f.m : f.f; return f.evd.map(e => riga(e, o ? ' · ' + I18N.t('con') + ' ' + esc(fullName(P(o))) : '')).join(''); }).join('');
   const gruppo = (t, ids) => ids.length ? `<div class="grp"><h3>${t}</h3><div class="chips">${ids.map(i => chip(i)).join('')}</div></div>` : '';
   return `<div class="card sec person" id="person">
     <button class="foglio" data-act="foglio" aria-expanded="${SCHEDA_APERTA}"><span><small>Selezionato</small> ${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</span><b>${SCHEDA_APERTA ? '▼ Chiudi' : '▲ Scheda'}</b></button>
     <div class="fissa">
     <div class="hai">Hai selezionato</div>
-    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato'}${p.live ? ' · vivente' : ''}</span><span class="note">${p.id}</span><button class="btn mini2 desel" data-act="desel" title="Deseleziona e mostra tutto l'albero (Esc)">✕ Deseleziona</button></div>
+    <div class="ph"><span class="dot ${dotCls(p)}" style="width:14px;height:14px"></span><span class="badge">${I18N.t(p.g === 'M' ? 'Uomo' : p.g === 'F' ? 'Donna' : 'Sesso non indicato')}${p.live ? ' · ' + I18N.t('vivente') : ''}</span><span class="note">${p.id}</span><button class="btn mini2 desel" data-act="desel" title="Deseleziona e mostra tutto l'albero (Esc)">✕ Deseleziona</button></div>
     <h2 style="margin-top:8px">${esc(p.vuota ? 'Sconosciuto/a' : fullName(p))}</h2>
     ${p.nick || p.alt.length ? `<div class="sub">${p.nick ? 'detto «' + esc(p.nick) + '»' : ''}${p.alt.length ? ' anche ' + esc(p.alt.join(', ')) : ''}</div>` : ''}
     <div class="sub">${esc(lifeSpan(p)) || 'Date non indicate'}</div>
@@ -107,7 +107,7 @@ function sidePanel() {
     ${p.vuota ? '<div class="row2"><button class="btn" data-act="sostituisci">È una persona già presente…</button></div>' : ''}
     <div class="grp"><h3>Fatti <button class="btn mini2" data-act="evento">+ Aggiungi</button></h3><ul class="evl">${evs}${unioni}</ul></div>
     ${p.attr.length ? `<div class="grp"><h3>Attributi</h3><ul class="evl">${p.attr.map(a => `<li><b>${esc(a.tipo)}</b>: ${esc(a.val)}</li>`).join('')}</ul></div>` : ''}
-    ${p.note.length ? `<div class="grp"><h3>Note</h3><ul class="evl">${p.note.map(n => `<li class="pre">${esc(n.testo)}</li>`).join('')}</ul></div>` : ''}
+    ${p.note.length ? `<div class="grp"><h3>Note</h3><ul class="evl">${p.note.map(n => `<li class="pre" data-nt>${esc(n.testo)}</li>`).join('')}</ul></div>` : ''}
     ${p.url.length ? `<div class="grp"><h3>Collegamenti web</h3><ul class="evl">${p.url.map(u => `<li>${/^https?:/i.test(u.href) ? `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(u.descr || u.href)}</a>` : esc(u.href)}</li>`).join('')}</ul></div>` : ''}
     ${Object.keys(p.altro).length ? `<p class="note">Nel file anche: ${esc(ALTRO_TESTO(p.altro))} (conservati, modificabili da Modifica → XML).</p>` : ''}
     <div class="row2"><button class="btn" data-act="legami">Modifica o togli legami</button></div>
@@ -180,7 +180,7 @@ function righeElenco() {
   }
   const sez = { note: 'notes', fonti: 'sources', citazioni: 'citations', media: 'objects', archivi: 'repositories', etichette: 'tags' }[ELENCO.tab];
   const l = G.sezioneExtra(sez).filter(x => passa(x.id, x.testo));
-  return { n: l.length, html: tabella(['ID', 'Contenuto'].map(th), l.map(x => `<tr><td>${esc(x.id)}</td><td class="pre">${esc(x.testo)}</td></tr>`)) };
+  return { n: l.length, html: tabella(['ID', 'Contenuto'].map(th), l.map(x => `<tr><td>${esc(x.id)}</td><td class="pre" data-nt>${esc(x.testo)}</td></tr>`)) };
 }
 function viewElenchi() {
   const tabs = ['persone', 'famiglie', 'eventi', 'luoghi', 'note', 'fonti', 'citazioni', 'media', 'archivi', 'etichette'];

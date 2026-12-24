@@ -407,7 +407,7 @@ function viewCalc() {
       (i ? '<span class="arrow">→</span>' : '') + chip(id).replace('class="chip', `class="chip${r.lca === id ? ' lca' : ''}`)).join('') + '</div>' +
       (r.lca ? `<div class="note" style="margin-top:8px">Antenato comune più vicino: ${esc(fullName(P(r.lca)))}.</div>` : '');
   }
-  const sub = r.kind === 'blood' ? `Parentela per sangue, in linea ${r.linea}. Grado civile (art. 76 c.c.): ${r.grado}°.${r.bl.half ? ' Un solo genitore in comune.' : ''}` : (r.sub || '');
+  const sub = r.kind === 'blood' ? `Parentela per sangue, in linea ${r.linea}. Grado civile (art. 76 c.c.): ${r.grado}°.${r.bl.half ? '\nUn solo genitore in comune.' : ''}` : (r.sub || '');
   // elenco di tutti i parenti di A
   const rows = [];
   for (const id of Object.keys(DB.people)) {
@@ -517,6 +517,6 @@ function storyList() {
 function viewStory() {
   const st = storyList();
   return `<div class="card"><div class="sec" style="padding-bottom:6px"><h2>Storie di famiglia</h2><p class="lead">Le note scritte sugli eventi dell'albero, in ordine di data. Non sono rielaborate: restano come le hai annotate.</p></div>
-    ${st.map(x => `<div class="story"><div class="meta">${esc(fmtDate(x.e))}${x.e.p ? ' · ' + esc(placeName(x.e.p)) : ''}</div><q>${esc(x.d)}</q><button class="chip" data-go="${x.p.id}"><span class="dot ${dotCls(x.p)}"></span>${esc(fullName(x.p))}<i>${esc(x.e.tn)}</i></button></div>`).join('') || '<div class="sec note">Nessuna nota descrittiva negli eventi.</div>'}</div>`;
+    ${st.map(x => `<div class="story"><div class="meta">${esc(fmtDate(x.e))}${x.e.p ? ' · ' + esc(placeName(x.e.p)) : ''}</div><q data-nt>${esc(x.d)}</q><button class="chip" data-go="${x.p.id}"><span class="dot ${dotCls(x.p)}"></span>${esc(fullName(x.p))}<i>${esc(x.e.tn)}</i></button></div>`).join('') || '<div class="sec note">Nessuna nota descrittiva negli eventi.</div>'}</div>`;
 }
 

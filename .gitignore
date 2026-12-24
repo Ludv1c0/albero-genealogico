@@ -1,5 +1,6 @@
 # MAI pubblicare dati familiari
 dati/
+demo/
 *.gramps
 *.gpkg
 *.ged

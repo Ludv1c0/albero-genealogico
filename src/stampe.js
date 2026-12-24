@@ -11,7 +11,14 @@ const TIPI = {
   ventaglio: ['Ventaglio d\'autore', 'gli antenati a raggiera'],
   attestato: ['Attestato di famiglia', 'nascita, genitori, nonni'],
   nozze: ['Ricordo di nozze', 'per matrimoni e anniversari'],
-  vita: ['Pergamena della vita', 'le tappe in ordine di tempo']
+  vita: ['Pergamena della vita', 'le tappe in ordine di tempo'],
+  legame: ['Il filo che ci lega', 'la parentela tra due persone'],
+  fiume: ['Il fiume del tempo', 'le vite una accanto all\'altra'],
+  casa: ['La casa delle generazioni', 'un piano per ogni generazione'],
+  calendario: ['Calendario di famiglia', 'compleanni e ricorrenze'],
+  carte: ['Carte da collezione', 'nove figurine da ritagliare'],
+  nomi: ['I nomi che tornano', 'più grandi i più usati'],
+  oca: ['Gioco dell\'oca di famiglia', 'si gioca con le tappe di casa']
 };
 const TEMI = {
   pergamena: { nome: 'Pergamena', carta: '#f4ead2', carta2: '#e3d0a4', inchiostro: '#3b2b18', tenue: '#7d6744', oro: '#9a7428', foglia: '#6f7d3c', legno: '#6b4a2a', tinte: ['#a0522d', '#6f7d3c', '#8a6d1f', '#4f6d7a'] },
@@ -23,7 +30,14 @@ const TEMI = {
   progetto: { nome: 'Futuro · progetto tecnico', stile: 'futuro', carta: '#f3f7fb', carta2: '#dbe7f3', inchiostro: '#0b2545', tenue: '#4a6789', oro: '#1565c0', oro2: '#e4572e', foglia: '#1565c0', legno: '#13315c', tinte: ['#1565c0', '#e4572e', '#0f8b8d', '#6a4c93'] },
   china: { nome: 'China (bianco e nero)', carta: '#ffffff', carta2: '#ffffff', inchiostro: '#111111', tenue: '#555555', oro: '#222222', foglia: '#777777', legno: '#222222', tinte: ['#222222', '#555555', '#3a3a3a', '#6a6a6a'] }
 };
-const OP = { tipo: 'albero', tema: 'pergamena', id: null, gen: 4, titolo: '', dedica: '' };
+const OP = { tipo: 'albero', tema: 'pergamena', id: null, gen: 3, id2: null, chi: 'tutti', morte: true, carta: 'A4', titolo: '', dedica: '' };
+/** lato lungo del foglio stampabile, in millimetri */
+const CARTE = { A4: 285, A3: 408, A2: 582 };
+const PROFONDITA = ['', 'genitori', 'fino ai nonni', 'fino ai bisnonni', 'fino ai trisavoli', 'cinque generazioni'];
+const massima = () => ({ albero: 4, costellazione: 5, ventaglio: 5, attestato: 2, fiume: 4, casa: 3, oca: 4 })[OP.tipo] || 0;
+/** testi del programma dentro il disegno (nomi, luoghi e dediche restano come sono) */
+const tr = s => typeof I18N === 'undefined' ? s : I18N.t(s);
+const unisciNomi = l => l.join(' ' + tr('e') + ' ');
 const SERIF = "'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif";
 /* i caratteri in src/caratteri/ sono incorporati dal build; gli altri nomi sono ripieghi */
 const STILI = {
@@ -38,17 +52,21 @@ const r1 = n => Math.round(n * 10) / 10;
 const caso = seme => () => (seme = (seme * 16807) % 2147483647) / 2147483647;   // sempre lo stesso disegno
 const soggetto = () => DB.people[OP.id] ? OP.id : DB.people[FOCUS] ? FOCUS : ME || Object.keys(DB.people)[0];
 const nome = id => fullName(P(id));
-const anni = id => { const p = DB.people[id], a = p.b && p.b.y, m = p.d && p.d.y; return a && m ? a + ' – ' + m : a ? 'n. ' + a : m ? '† ' + m : ''; };
-const quando = e => { if (!e) return ''; const d = fmtDate(e), l = placeName(e.p); return [d, l].filter(Boolean).join(', '); };
+const anni = id => { const p = DB.people[id], a = p.b && p.b.y, m = p.d && p.d.y; return a && m ? a + ' – ' + m : a ? tr('n. ' + a) : m ? '† ' + m : ''; };
+const quando = e => { if (!e) return ''; const d = tr(fmtDate(e)), l = placeName(e.p); return [d, l].filter(Boolean).join(', '); };
 
 /** scritta che si restringe per stare in `larg` */
 function testo(x, y, s, corpo, colore, o) {
   o = o || {};
   const st = stile(), passo = o.passo || st.passo, titolo = o.font === 'titolo';
   const famiglia = titolo ? st.titolo : o.nome && st.nomi ? st.nomi : st.testo;
+  s = String(s == null ? '' : s);
+  if (!o.mio) s = tr(s);
   if (titolo && T.stile === 'futuro') s = s.toUpperCase();
-  const c = o.larg ? Math.max(o.min || 6, Math.min(corpo, o.larg / Math.max(1, s.length * passo))) : corpo;
-  const stringi = o.larg && s.length * c * passo > o.larg ? ` textLength="${r1(o.larg)}" lengthAdjust="spacingAndGlyphs"` : '';
+  // ideogrammi e kana occupano circa il doppio di una lettera latina
+  const n = s.length + (s.match(/[\u3000-\u9fff\uff00-\uffef]/g) || []).length;
+  const c = o.larg ? Math.max(o.min || 6, Math.min(corpo, o.larg / Math.max(1, n * passo))) : corpo;
+  const stringi = o.larg && n * c * passo > o.larg ? ` textLength="${r1(o.larg)}" lengthAdjust="spacingAndGlyphs"` : '';
   return `<text x="${r1(x)}" y="${r1(y)}" font-family="${famiglia}" font-size="${r1(c)}" fill="${colore}" text-anchor="${o.anchor || 'middle'}"${o.peso ? ` font-weight="${o.peso}"` : ''}${o.stile ? ` font-style="${o.stile}"` : ''}${o.spazio ? ` letter-spacing="${o.spazio}"` : ''}${stringi}${o.tr ? ` transform="${o.tr}"` : ''}>${esc(s)}</text>`;
 }
 const foglia = (x, y, l, ang, col, op) => T.stile === 'futuro'
@@ -116,7 +134,7 @@ function targa(x, y, w, h, t, forte) {
   return `<rect x="${r1(a)}" y="${r1(c)}" width="${r1(w)}" height="${h}" rx="${r1(h / 2.4)}" ${pieno}/>`;
 }
 const genDi = n => Math.floor(Math.log2(n));
-const titoloDi = predef => OP.titolo.trim() || predef;
+const titoloDi = predef => OP.titolo.trim() || tr(predef);
 
 // ------------------------------------------------------------------ le sei stampe
 function albero(t, id) {
@@ -145,9 +163,9 @@ function albero(t, id) {
     else s += testo(x, y - 2, nome(a[n]), g === 0 ? 24 : 18, t.inchiostro, { nome: true, larg: w - 18, peso: g === 0 ? 700 : 500 }) + testo(x, y + 18, anni(a[n]), 13, t.tenue, { larg: w - 18 });
   }
   return { W, H, corpo: chioma + s + cornice(W, H, t)
-    + testo(W / 2, 112, titoloDi('L\'albero di ' + (DB.people[id].n || nome(id))), 58, t.inchiostro, { font: 'titolo', larg: W - 300 })
+    + testo(W / 2, 112, titoloDi('L\'albero di ' + (DB.people[id].n || nome(id))), 58, t.inchiostro, { font: 'titolo', mio: true, larg: W - 300 })
     + fregio(W / 2, 142, 420, t)
-    + testo(W / 2, 954, OP.dedica.trim(), 20, t.tenue, { stile: 'italic', larg: W - 200 }) };
+    + testo(W / 2, 954, OP.dedica.trim(), 20, t.tenue, { stile: 'italic', mio: true, larg: W - 200 }) };
 }
 function costellazione(t, id) {
   const W = 1000, H = 1414, G = Math.min(OP.gen, 5), a = avi(id, G), cx = W / 2, cy = 1060, rnd = caso(31);
@@ -173,9 +191,9 @@ function costellazione(t, id) {
   const figli = childrenOf(id).slice(0, 8);
   figli.forEach((c, i) => { const x = cx + (i - (figli.length - 1) / 2) * Math.min(150, 760 / figli.length), y = cy + 130 + (i % 2) * 34; s += `<line x1="${cx}" y1="${cy + 62}" x2="${r1(x)}" y2="${r1(y)}" stroke="${t.oro}" stroke-width="1" opacity=".6"/>` + stella(x, y, 12) + testo(x, y + 30, (DB.people[c].n || '?').split(' ')[0], 18, t.inchiostro, { larg: 120 }); });
   return { W, H, corpo: s + cornice(W, H, t)
-    + testo(cx, 150, titoloDi('Il cielo di ' + (DB.people[id].n || nome(id))), 62, t.inchiostro, { font: 'titolo', larg: W - 200 })
+    + testo(cx, 150, titoloDi('Il cielo di ' + (DB.people[id].n || nome(id))), 62, t.inchiostro, { font: 'titolo', mio: true, larg: W - 200 })
     + fregio(cx, 186, 360, t)
-    + testo(cx, 1318, OP.dedica.trim() || 'Le stelle da cui veniamo', 24, t.tenue, { stile: 'italic', larg: W - 180 }) };
+    + testo(cx, 1318, OP.dedica.trim() || tr('Le stelle da cui veniamo'), 24, t.tenue, { stile: 'italic', mio: true, larg: W - 180 }) };
 }
 const initiali = id => [DB.people[id].n, DB.people[id].s].filter(Boolean).map(x => x[0] + '.').join(' ');
 function ventaglio(t, id) {
@@ -201,8 +219,8 @@ function ventaglio(t, id) {
   s += `<circle cx="${cx}" cy="${cy}" r="${R0 - 6}" fill="${t.carta}" stroke="${t.oro}" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="${R0 - 13}" fill="none" stroke="${t.oro}" stroke-width=".8"/>`
     + testo(cx, cy - 8, DB.people[id].n || '?', 26, t.inchiostro, { larg: 150, peso: 700 }) + testo(cx, cy + 20, DB.people[id].s || '', 22, t.inchiostro, { larg: 150 }) + testo(cx, cy + 46, anni(id), 14, t.tenue, { larg: 130 });
   return { W, H, corpo: s + cornice(W, H, t)
-    + testo(cx, 118, titoloDi('Gli antenati di ' + nome(id)), 50, t.inchiostro, { font: 'titolo', larg: W - 260 }) + fregio(cx, 148, 380, t)
-    + testo(cx, 1035, OP.dedica.trim(), 22, t.tenue, { stile: 'italic', larg: W - 200 }) };
+    + testo(cx, 118, titoloDi('Gli antenati di ' + nome(id)), 50, t.inchiostro, { font: 'titolo', mio: true, larg: W - 260 }) + fregio(cx, 148, 380, t)
+    + testo(cx, 1035, OP.dedica.trim(), 22, t.tenue, { stile: 'italic', mio: true, larg: W - 200 }) };
 }
 /** disclaimer sempre presente: è un ricordo, non un certificato */
 const AVVISO = 'Ricordo di famiglia · documento decorativo, senza alcun valore legale';
@@ -221,18 +239,18 @@ const sigillo = (x, y, t, sigla) => {
 };
 function foglioNobile(t, W, H) { return cornice(W, H, t) + testo(W / 2, H - 62, AVVISO, 14, t.tenue, { spazio: 1 }); }
 function attestato(t, id) {
-  const W = 1000, H = 1414, p = DB.people[id], c = W / 2, a = avi(id, 2);
-  let s = testo(c, 190, titoloDi('Attestato di famiglia'), 66, t.inchiostro, { font: 'titolo', larg: W - 220 }) + fregio(c, 232, 460, t)
+  const W = 1000, H = 1414, p = DB.people[id], c = W / 2, a = avi(id, Math.min(OP.gen, 2) + 1);
+  let s = testo(c, 190, titoloDi('Attestato di famiglia'), 66, t.inchiostro, { font: 'titolo', mio: true, larg: W - 220 }) + fregio(c, 232, 460, t)
     + testo(c, 322, 'SI RICORDA CHE', 20, t.tenue, { spazio: 6 })
     + testo(c, 410, nome(id), 56, t.inchiostro, { nome: true, larg: W - 200, peso: 700 });
   let y = 500;
   const riga = (et, v) => { if (!v) return; s += testo(c, y, et, 17, t.tenue, { stile: 'italic' }) + testo(c, y + 34, v, 27, t.inchiostro, { larg: W - 220 }); y += 118; };
   riga(p.g === 'F' ? 'nata' : p.g === 'M' ? 'nato' : 'nascita', quando(p.b));
-  riga(p.g === 'F' ? 'figlia di' : p.g === 'M' ? 'figlio di' : 'di', [a[2], a[3]].filter(Boolean).map(nome).join(' e '));
-  const nonni = [[a[4], a[5]], [a[6], a[7]]].map(c => c.filter(Boolean).map(nome).join(' e ')).filter(Boolean);
+  riga(p.g === 'F' ? 'figlia di' : p.g === 'M' ? 'figlio di' : 'di', unisciNomi([a[2], a[3]].filter(Boolean).map(nome)));
+  const nonni = (OP.gen < 2 ? [] : [[a[4], a[5]], [a[6], a[7]]]).map(c => unisciNomi(c.filter(Boolean).map(nome))).filter(Boolean);
   if (nonni.length) { s += testo(c, y, 'nipote di', 17, t.tenue, { stile: 'italic' }); nonni.forEach((n, i) => s += testo(c, y + 34 + i * 36, n, 25, t.inchiostro, { larg: W - 220 })); y += 74 + nonni.length * 36; }
   riga(p.g === 'F' ? 'morta' : p.g === 'M' ? 'morto' : 'morte', quando(p.d));
-  s += testo(c, 1110, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', larg: W - 220 })
+  s += testo(c, 1110, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', mio: true, larg: W - 220 })
     + sigillo(c, 1196, t, (p.s || p.n || '✦')[0]);
   return { W, H, corpo: s + foglioNobile(t, W, H) };
 }
@@ -241,7 +259,7 @@ function nozze(t, id) {
   const fam = DB.people[id].fs.map(F).find(f => f.f && f.m) || DB.people[id].fs.map(F)[0];
   const due = fam ? [fam.f, fam.m].filter(Boolean) : [id];
   const ev = fam && fam.evd.find(e => e.tipo === 'Marriage');
-  let s = testo(c, 190, titoloDi(due.length > 1 ? 'Oggi e per sempre' : 'Ricordo di famiglia'), 72, t.inchiostro, { font: 'titolo', larg: W - 300 }) + fregio(c, 232, 520, t);
+  let s = testo(c, 190, titoloDi(due.length > 1 ? 'Oggi e per sempre' : 'Ricordo di famiglia'), 72, t.inchiostro, { font: 'titolo', mio: true, larg: W - 300 }) + fregio(c, 232, 520, t);
   // due fedi intrecciate
   s += `<g fill="none" stroke="${t.oro}" stroke-width="9"><circle cx="${c - 34}" cy="335" r="52"/><circle cx="${c + 34}" cy="335" r="52"/><path d="M${c} 374 A 52 52 0 0 0 ${c + 18} 335"/></g>`;
   due.forEach((x, i) => { const px = due.length > 1 ? c + (i ? 330 : -330) : c; s += testo(px, 500, DB.people[x].n || '?', 52, t.inchiostro, { larg: 520, font: 'titolo' }) + testo(px, 552, DB.people[x].s || '', 30, t.inchiostro, { larg: 520, peso: 700, spazio: 3, passo: .6 }) + testo(px, 594, anni(x), 20, t.tenue, {}); });
@@ -250,26 +268,216 @@ function nozze(t, id) {
   const figli = fam ? fam.ch.filter(x => DB.people[x]) : [];
   if (figli.length) s += testo(c, 782, figli.length > 1 ? 'con i figli' : 'con', 18, t.tenue, { stile: 'italic' }) + testo(c, 818, figli.map(x => DB.people[x].n || '?').join('  ·  '), 28, t.inchiostro, { larg: W - 260 });
   const giu = figli.length ? 0 : ev ? 40 : 100;
-  return { W, H, corpo: `<g transform="translate(0 ${giu})">${s}</g>` + testo(c, 886, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', larg: W - 300 }) + foglioNobile(t, W, H) };
+  return { W, H, corpo: `<g transform="translate(0 ${giu})">${s}</g>` + testo(c, 886, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', mio: true, larg: W - 300 }) + foglioNobile(t, W, H) };
+}
+function tappeDi(id) {
+  const NOMI = { Birth: 'Nascita', Death: 'Morte', Marriage: 'Matrimonio', Baptism: 'Battesimo', Christening: 'Battesimo', Residence: 'Residenza', Occupation: 'Lavoro', Education: 'Studi', Emigration: 'Emigrazione', Immigration: 'Arrivo', Burial: 'Sepoltura', Divorce: 'Divorzio', Engagement: 'Fidanzamento', 'Military Service': 'Servizio militare', Census: 'Censimento' };
+  const p = DB.people[id];
+  const tappe = p.ev.map(e => ({ y: e.y, m: e.m, d: e.d, tipo: e.tipo, a: NOMI[e.tipo] || e.tipo, b: [placeName(e.p), e.desc].filter(Boolean).join(' · '), q: tr(fmtDate(e)) }));
+  p.fs.map(F).forEach(f => {
+    f.evd.forEach(e => tappe.push({ y: e.y, m: e.m, d: e.d, tipo: e.tipo, a: NOMI[e.tipo] || e.tipo, b: [f.f === id ? f.m && nome(f.m) : f.f && nome(f.f), placeName(e.p)].filter(Boolean).join(' · '), q: tr(fmtDate(e)) }));
+    f.ch.forEach(x => { const b = DB.people[x] && DB.people[x].b; if (b && b.y) tappe.push({ y: b.y, m: b.m, d: b.d, tipo: 'Figlio', a: 'Nasce ' + (DB.people[x].n || ''), b: placeName(b.p), q: tr(fmtDate(b)) }); });
+  });
+  tappe.sort((a, b) => (a.y || 9999) - (b.y || 9999) || (a.m || 0) - (b.m || 0) || (a.d || 0) - (b.d || 0));
+  return tappe;
 }
 function vita(t, id) {
   const W = 1000, H = 1414, c = W / 2, p = DB.people[id];
-  const NOMI = { Birth: 'Nascita', Death: 'Morte', Marriage: 'Matrimonio', Baptism: 'Battesimo', Christening: 'Battesimo', Residence: 'Residenza', Occupation: 'Lavoro', Education: 'Studi', Emigration: 'Emigrazione', Immigration: 'Arrivo', Burial: 'Sepoltura', Divorce: 'Divorzio', Engagement: 'Fidanzamento', 'Military Service': 'Servizio militare', Census: 'Censimento' };
-  const tappe = p.ev.map(e => ({ y: e.y, m: e.m, d: e.d, a: NOMI[e.tipo] || e.tipo, b: [placeName(e.p), e.desc].filter(Boolean).join(' · '), q: fmtDate(e) }));
-  p.fs.map(F).forEach(f => {
-    f.evd.forEach(e => tappe.push({ y: e.y, m: e.m, d: e.d, a: NOMI[e.tipo] || e.tipo, b: [f.f === id ? f.m && nome(f.m) : f.f && nome(f.f), placeName(e.p)].filter(Boolean).join(' · '), q: fmtDate(e) }));
-    f.ch.forEach(x => { const b = DB.people[x] && DB.people[x].b; if (b && b.y) tappe.push({ y: b.y, m: b.m, d: b.d, a: 'Nasce ' + (DB.people[x].n || ''), b: placeName(b.p), q: fmtDate(b) }); });
-  });
-  tappe.sort((a, b) => (a.y || 9999) - (b.y || 9999) || (a.m || 0) - (b.m || 0) || (a.d || 0) - (b.d || 0));
+  const tappe = tappeDi(id);
   const l = tappe.slice(0, 14), passo = Math.min(190, 850 / Math.max(1, l.length)), y0 = 345 + Math.max(0, 850 - passo * l.length) / 2;
-  let s = testo(c, 160, titoloDi('La vita di'), 46, t.tenue, { font: 'titolo', larg: W - 250 }) + testo(c, 232, nome(id), 52, t.inchiostro, { nome: true, larg: W - 200, peso: 700 }) + fregio(c, 268, 440, t)
+  let s = testo(c, 160, titoloDi('La vita di'), 46, t.tenue, { font: 'titolo', mio: true, larg: W - 250 }) + testo(c, 232, nome(id), 52, t.inchiostro, { nome: true, larg: W - 200, peso: 700 }) + fregio(c, 268, 440, t)
     + (l.length ? `<path d="M${c} ${r1(y0 - 40)} V ${r1(y0)} ${l.slice(1).map((_, i) => `Q ${c + (i % 2 ? 30 : -30)} ${r1(y0 + i * passo + passo / 2)} ${c} ${r1(y0 + (i + 1) * passo)}`).join(' ')} v 40" fill="none" stroke="${t.legno}" stroke-width="3"/>` : '');
   l.forEach((e, i) => { const y = y0 + i * passo, dx = i % 2 ? 1 : -1, x = c + dx * 44, an = dx > 0 ? 'start' : 'end';
     s += foglia(c, y, 38, dx > 0 ? -18 : 198, t.foglia, .9) + `<circle cx="${c}" cy="${r1(y)}" r="7" fill="${t.carta}" stroke="${t.oro}" stroke-width="3"/>`
       + testo(x, y - 8, e.a, 27, t.inchiostro, { anchor: an, larg: 380, peso: 600 }) + testo(x, y + 17, e.q || '', 17, t.oro, { anchor: an, larg: 380 }) + testo(x, y + 38, e.b, 16, t.tenue, { anchor: an, larg: 380, stile: 'italic' }); });
   if (!l.length) s += testo(c, 600, 'Nessuna tappa registrata', 26, t.tenue, { stile: 'italic' });
-  s += testo(c, 1282, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', larg: W - 220 });
+  s += testo(c, 1282, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', mio: true, larg: W - 220 });
   return { W, H, corpo: s + foglioNobile(t, W, H) };
+}
+
+// ------------------------------------------------------------------ altre sette creazioni
+const annoDi = e => (e && e.y) || 0;
+const primoNome = id => (DB.people[id].n || '?').split(' ')[0];
+/** persone dalla più vicina alla più lontana dal soggetto */
+function vicini(id) {
+  const visti = new Set([id]); let q = [id];
+  while (q.length) {
+    const nq = [];
+    for (const x of q) for (const y of [...spousesOf(x), ...parentsOf(x), ...childrenOf(x), ...siblingsOf(x)]) if (DB.people[y] && !visti.has(y)) { visti.add(y); nq.push(y); }
+    q = nq;
+  }
+  for (const x of Object.keys(DB.people)) visti.add(x);
+  return [...visti];
+}
+/** la seconda persona del filo: quella scelta, o un antenato lontano, o il parente più vicino */
+function secondo(id) {
+  if (DB.people[OP.id2] && OP.id2 !== id) return OP.id2;
+  const a = avi(id, 4), n = Object.keys(a).map(Number).filter(n => n > 1);
+  return n.length ? a[Math.max(...n)] : vicini(id)[1] || id;
+}
+const testata = (W, t, predef, corpo) => testo(W / 2, 140, titoloDi(predef), corpo || 56, t.inchiostro, { font: 'titolo', mio: true, larg: W - 260 }) + fregio(W / 2, 172, 420, t);
+const dedica = (x, y, W, t, predef) => testo(x, y, OP.dedica.trim() || (predef ? tr(predef) : ''), 22, t.tenue, { stile: 'italic', mio: true, larg: W - 220 });
+
+function legame(t, id) {
+  const W = 1000, H = 1414, c = W / 2, b = secondo(id), r = relate(id, b), filo = t.stile === 'futuro' ? t.oro2 : '#b3261e';
+  const scheda = (x, y, w, p, forte) => {
+    const q = p === id ? '' : relate(id, p).label || '';
+    return targa(x, y, w, 76, t, forte) + testo(x, y - 8, nome(p), 23, t.inchiostro, { nome: true, larg: w - 30, peso: 600 }) + testo(x, y + 12, anni(p), 14, t.tenue, { larg: w - 30 }) + testo(x, y + 29, q, 14, t.oro, { larg: w - 30, stile: 'italic' });
+  };
+  const linea = pt => `<path d="M${pt.map(([x, y], i) => i ? `C ${r1(pt[i - 1][0] + 26)} ${r1((pt[i - 1][1] + y) / 2)} ${r1(x - 26)} ${r1((pt[i - 1][1] + y) / 2)} ${r1(x)} ${r1(y)}` : `${r1(x)} ${r1(y)}`).join(' ')}" fill="none" stroke="${filo}" stroke-width="4" stroke-linecap="round"/>`;
+  let s = '', nodi = '';
+  if (r.kind === 'blood' && r.bl.da && r.bl.db) {                  // due rami che salgono all'antenato comune
+    const sin = chain(r.bl.A, id, r.bl.lca), des = chain(r.bl.B, b, r.bl.lca);
+    const righe = Math.max(sin.length, des.length) - 1, passo = Math.min(190, 760 / righe), y0 = 320;
+    const comuni = [...r.bl.A.dist].filter(([x, d]) => !x.startsWith('?') && d === r.bl.da && r.bl.B.dist.get(x) === r.bl.db).map(([x]) => x).slice(0, 2);
+    nodi += comuni.length ? comuni.map((x, i) => scheda(comuni.length > 1 ? c + (i ? 215 : -215) : c, y0, 390, x, true)).join('') : targa(c, y0, 300, 76, t, true) + testo(c, y0 + 7, '?', 30, t.inchiostro, {});
+    [[sin, c - 235], [des, c + 235]].forEach(([l, x]) => {
+      const lungo = l.length - 1, pt = [[c, y0 + 38]];
+      for (let i = lungo - 1; i >= 0; i--) { const y = y0 + (lungo - i) * passo; pt.push([x, y - 38], [x, y + 38]); if (!l[i].startsWith('?')) nodi += scheda(x, y, 380, l[i], i === 0); }
+      s += linea(pt.slice(0, -1));
+    });
+    s += `<circle cx="${c}" cy="${y0 + 38}" r="11" fill="${filo}"/>`;
+  } else if (r.path.length > 1) {                                   // linea diretta, o legame per matrimonio
+    const l = r.kind === 'blood' && r.bl.da === 0 ? r.path : r.path.slice().reverse();
+    const passo = Math.min(200, 800 / Math.max(1, l.length - 1)), y0 = l.length < 4 ? 420 : 310;
+    const pt = [];
+    l.forEach((p, i) => { const y = y0 + i * passo; if (i) pt.push([c, y - 38]); if (i < l.length - 1) pt.push([c, y + 38]); nodi += scheda(c, y, 460, p, p === id || p === b); });
+    s += linea(pt);
+  } else nodi += scheda(c, 500, 460, id, true) + scheda(c, 760, 460, b, true);
+  return { W, H, corpo: s + nodi + cornice(W, H, t) + testata(W, t, 'Il filo che ci lega')
+    + testo(c, 1212, r.text, 30, t.inchiostro, { larg: W - 180, peso: 600 })
+    + (r.kind === 'blood' && r.grado ? testo(c, 1250, 'grado civile ' + r.grado, 18, t.tenue, {}) : '')
+    + dedica(c, 1318, W, t) };
+}
+
+function fiume(t, id) {
+  const W = 1414, H = 1000, a = avi(id, Math.min(OP.gen, 4) + 1), oggi = new Date().getFullYear();
+  const insieme = new Set([...Object.values(a), ...siblingsOf(id), ...spousesOf(id), ...childrenOf(id)]);
+  const l = [...insieme].filter(x => DB.people[x] && annoDi(DB.people[x].b)).sort((x, y) => DB.people[x].b.y - DB.people[y].b.y).slice(0, 40);
+  if (!l.length) return { W, H, corpo: cornice(W, H, t) + testata(W, t, 'Il fiume del tempo') + testo(W / 2, 520, 'Servono gli anni di nascita', 30, t.tenue, { stile: 'italic' }) };
+  const fine = x => { const p = DB.people[x]; return annoDi(p.d) || (p.d || oggi - p.b.y > 105 ? Math.min(oggi, p.b.y + 70) : oggi); };
+  const da = Math.floor(DB.people[l[0]].b.y / 25) * 25, al = Math.max(...l.map(fine)) + 2;
+  const X = y => 90 + (W - 360) * (y - da) / (al - da), passo = Math.min(46, 690 / l.length), alto = passo * .66, Y = i => 225 + (690 - passo * l.length) / 2 + i * passo;
+  let s = '';
+  for (let y = da; y <= al; y += 25) s += `<line x1="${r1(X(y))}" y1="205" x2="${r1(X(y))}" y2="925" stroke="${t.tenue}" stroke-width=".7" stroke-dasharray="2 7" opacity=".55"/>` + testo(X(y), 945, String(y), 15, t.tenue, {});
+  const riga = new Map(l.map((x, i) => [x, i]));
+  l.forEach((x, i) => parentsOf(x).forEach(g => { if (riga.has(g)) { const x0 = X(DB.people[x].b.y), y0 = Y(riga.get(g)) + alto / 2, y1 = Y(i) + alto / 2; s += `<path d="M${r1(x0 - 22)} ${r1(y0)} C ${r1(x0)} ${r1(y0)} ${r1(x0 - 26)} ${r1(y1)} ${r1(x0)} ${r1(y1)}" fill="none" stroke="${t.legno}" stroke-width="1.2" opacity=".5"/>`; } }));
+  l.forEach((x, i) => {
+    const p = DB.people[x], x1 = X(p.b.y), x2 = Math.max(x1 + 8, X(fine(x))), col = t.tinte[(p.s || '').length % t.tinte.length];
+    s += `<rect x="${r1(x1)}" y="${r1(Y(i))}" width="${r1(x2 - x1)}" height="${r1(alto)}" rx="${t.stile === 'futuro' ? 2 : r1(alto / 2)}" fill="${col}" fill-opacity="${x === id ? .75 : .3}" stroke="${col}" stroke-width="${p.d ? 1.2 : .6}"${annoDi(p.d) ? '' : ' stroke-dasharray="6 4"'}/>`
+      + testo(x2 + 9, Y(i) + alto * .76, nome(x) + '  ' + anni(x), Math.min(16, alto * .72), t.inchiostro, { anchor: 'start', larg: W - x2 - 80, min: 7 });
+  });
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Il fiume del tempo', 50) + dedica(W / 2, 972, W, t) };
+}
+
+function casa(t, id) {
+  const W = 1000, H = 1414, G = Math.min(OP.gen, 3), a = avi(id, G + 1);
+  const piani = [];
+  if (childrenOf(id).length) piani.push(childrenOf(id));
+  piani.push([id, ...spousesOf(id), ...siblingsOf(id)]);
+  for (let g = 1; g <= G; g++) { const l = []; for (let n = 2 ** g; n < 2 ** (g + 1); n++) if (a[n]) l.push(a[n]); if (l.length) piani.push(l); }
+  const base = 1250, alto = Math.min(200, 800 / piani.length), tetto = base - alto * piani.length;
+  let s = `<path d="M70 ${r1(tetto)} L ${W / 2} ${r1(tetto - 190)} L ${W - 70} ${r1(tetto)} Z" fill="${t.legno}" fill-opacity=".85" stroke="${t.oro}" stroke-width="3"/><rect x="${W * .72}" y="${r1(tetto - 150)}" width="46" height="90" fill="${t.legno}"/>`
+    + `<circle cx="${W / 2}" cy="${r1(tetto - 68)}" r="34" fill="${t.carta}" stroke="${t.oro}" stroke-width="4"/>` + testo(W / 2, tetto - 55, (DB.people[id].s || DB.people[id].n || '?')[0], 38, t.inchiostro, { font: 'titolo', mio: true });
+  piani.forEach((l, i) => {
+    const y = base - (i + 1) * alto, tutti = l.slice(0, 8), w = 800 / tutti.length;
+    s += `<rect x="100" y="${r1(y)}" width="800" height="${r1(alto)}" fill="${t.carta2}" fill-opacity=".45" stroke="${t.legno}" stroke-width="3"/>`;
+    tutti.forEach((p, j) => {
+      const x = 100 + w * (j + .5), lw = Math.min(150, w - 14), h = alto - 74;
+      s += `<path d="M${r1(x - lw / 2)} ${r1(y + 14 + h)} V ${r1(y + 34)} Q ${r1(x)} ${r1(y + 4)} ${r1(x + lw / 2)} ${r1(y + 34)} V ${r1(y + 14 + h)} Z" fill="${t.carta}" stroke="${t.oro}" stroke-width="${p === id ? 4 : 1.8}"/><path d="M${r1(x)} ${r1(y + 20)} V ${r1(y + 14 + h)}" stroke="${t.oro}" stroke-width=".8" opacity=".5"/>`
+        + testo(x, y + 34 + h * .42, (DB.people[p].n || '?').split(' ')[0].slice(0, 1), Math.min(44, h * .5), t.tenue, { font: 'titolo', mio: true })
+        + testo(x, y + alto - 42, primoNome(p), 19, t.inchiostro, { nome: true, larg: w - 8, peso: 600 }) + testo(x, y + alto - 25, DB.people[p].s || '', 15, t.inchiostro, { larg: w - 8 }) + testo(x, y + alto - 9, anni(p), 12, t.tenue, { larg: w - 8 });
+    });
+    if (l.length > 8) s += testo(930, y + alto / 2, '+' + (l.length - 8), 16, t.tenue, {});
+  });
+  s += `<line x1="60" y1="${base}" x2="${W - 60}" y2="${base}" stroke="${t.foglia}" stroke-width="7" stroke-linecap="round"/>`;
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'La casa delle generazioni') + dedica(W / 2, 1316, W, t) };
+}
+
+function calendario(t, id) {
+  const W = 1414, H = 1000, mesi = Array.from({ length: 12 }, () => []), ordine = vicini(id);
+  const va = x => OP.chi === 'tutti' || (OP.chi === 'vivi') === !!P(x).live;
+  const morte = OP.chi !== 'vivi' && OP.morte;
+  const metti = (e, segno, chi, peso) => { if (e && e.m >= 1 && e.m <= 12 && e.d) mesi[e.m - 1].push({ d: e.d, testo: segno + ' ' + chi + (e.y ? ' (' + e.y + ')' : ''), peso }); };
+  ordine.forEach((x, i) => {
+    const p = DB.people[x];
+    p.fs.map(F).forEach(f => { if ((f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
+    if (!va(x)) return;
+    metti(p.b, '✶', nome(x), i); if (morte) metti(p.d, '†', nome(x), i + ordine.length);
+  });
+  // le righe si stringono quando il mese è affollato
+  const QUANTE = 18, righe = Math.max(10, Math.min(QUANTE, Math.max(...mesi.map(l => l.length)))), passo = 180 / righe, corpo = Math.min(14, passo - 1);
+  let s = '';
+  mesi.forEach((l, m) => {
+    const x = 80 + (m % 4) * 316, y = 205 + Math.floor(m / 4) * 244, scelti = l.sort((a, b) => a.peso - b.peso).slice(0, QUANTE).sort((a, b) => a.d - b.d);
+    s += `<rect x="${x}" y="${y}" width="304" height="232" rx="${t.stile === 'futuro' ? 3 : 14}" fill="${t.carta}" fill-opacity=".72" stroke="${t.oro}" stroke-width="1.5"/>` + testo(x + 152, y + 29, MESI[m], 24, t.oro, { font: 'titolo', mio: true, larg: 260 });
+    scelti.forEach((e, i) => { const yy = y + 50 + i * passo; s += testo(x + 32, yy, String(e.d), corpo, t.oro, { anchor: 'end', peso: 700 }) + testo(x + 42, yy, e.testo, corpo, t.inchiostro, { anchor: 'start', larg: 254, mio: true, min: 7 }); });
+    if (l.length > QUANTE) s += testo(x + 290, y + 24, '+' + (l.length - QUANTE), 12, t.tenue, { anchor: 'end' });
+  });
+  const legenda = ['✶ ' + tr('nascita'), '⚭ ' + tr('matrimonio')].concat(morte ? ['† ' + tr('ricordo')] : []).join('    ');
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Calendario dei compleanni', 50) + testo(W / 2, 954, OP.dedica.trim() || legenda, 17, t.tenue, { mio: true }) };
+}
+
+function carte(t, id) {
+  const W = 1000, H = 1414, l = vicini(id).slice(0, 9), oggi = new Date().getFullYear();
+  let s = '';
+  l.forEach((x, i) => {
+    const p = DB.people[x], cx = 200 + (i % 3) * 300, y = 215 + Math.floor(i / 3) * 364, col = t.tinte[i % t.tinte.length], nato = annoDi(p.b), eta = nato && (annoDi(p.d) || !p.d) ? (annoDi(p.d) || oggi) - nato : null;
+    s += `<rect x="${cx - 140}" y="${y}" width="280" height="350" rx="${t.stile === 'futuro' ? 4 : 18}" fill="${t.carta}" stroke="${t.oro}" stroke-width="3"/><rect x="${cx - 128}" y="${y + 12}" width="256" height="146" rx="8" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="1.2"/>`
+      + `<path d="M${cx - 48} ${y + 38} H ${cx + 48} V ${y + 96} Q ${cx + 48} ${y + 128} ${cx} ${y + 146} Q ${cx - 48} ${y + 128} ${cx - 48} ${y + 96} Z" fill="${t.carta}" stroke="${col}" stroke-width="3"/>`
+      + testo(cx, y + 108, ((p.n || '?')[0]) + ((p.s || '')[0] || ''), 46, t.inchiostro, { font: 'titolo', mio: true, larg: 86 })
+      + testo(cx, y + 194, primoNome(x), 27, t.inchiostro, { nome: true, larg: 252, peso: 700 }) + testo(cx, y + 222, p.s || '', 19, t.inchiostro, { larg: 252 })
+      + `<line x1="${cx - 100}" y1="${y + 238}" x2="${cx + 100}" y2="${y + 238}" stroke="${t.oro}" stroke-width="1"/>`;
+    [['Figli', String(childrenOf(x).length)], ['Età', eta != null && eta >= 0 && eta < 121 ? String(eta) : '?'], ['Nato a', placeName(p.b && p.b.p) || '?']].forEach(([k, v], j) => {
+      const yy = y + 265 + j * 29; s += testo(cx - 118, yy, k, 16, t.tenue, { anchor: 'start', stile: 'italic', larg: 90 }) + testo(cx + 118, yy, v, 17, t.inchiostro, { anchor: 'end', peso: 700, mio: true, larg: 160 });
+    });
+  });
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Carte da collezione', 50) + dedica(W / 2, 1345, W, t) };
+}
+
+function nomi(t, id) {
+  const W = 1000, H = 1414, conta = new Map(), rnd = caso(11);
+  for (const p of Object.values(DB.people)) { const n = (p.n || '').trim().split(/\s+/)[0]; if (n.length > 1 && n !== '?') conta.set(n, (conta.get(n) || 0) + 1); }
+  const l = [...conta].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 90), max = l.length ? l[0][1] : 1;
+  const presi = [], mio = primoNome(id), passo = stile().passo + .06;
+  let s = '';
+  l.forEach(([n, q], i) => {
+    let c = 17 + 70 * Math.pow(q / max, .8);
+    const w = n.length * c * passo, h = c * 1.1;
+    for (let k = 0; k < 2500; k++) {                               // spirale dal centro
+      const ang = k * .23, r = 1.1 * ang, x = W / 2 + Math.cos(ang) * r * 1.35, y = 750 + Math.sin(ang) * r * 1.9, box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+      if (box[0] < 80 || box[2] > W - 80 || box[1] < 225 || box[3] > 1270) continue;
+      if (presi.some(p => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
+      presi.push(box);
+      s += testo(x, y + c * .34, n, c, n === mio ? t.oro : i % 3 ? t.inchiostro : t.tinte[Math.floor(rnd() * t.tinte.length)], { nome: true, mio: true, larg: w, peso: q > 1 ? 700 : 400 });
+      break;
+    }
+  });
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'I nomi che tornano') + dedica(W / 2, 1326, W, t) };
+}
+
+function oca(t, id) {
+  const W = 1414, H = 1000, a = avi(id, Math.min(OP.gen, 4) + 1);
+  const viste = new Set(), tappe = [];
+  for (const x of new Set(Object.values(a))) for (const e of tappeDi(x)) {
+    if (!e.y || e.tipo === 'Death' || e.tipo === 'Burial' || e.tipo === 'Figlio') continue;
+    const chi = e.tipo === 'Marriage' ? '' : primoNome(x), k = e.tipo + e.y + (chi || e.b.split(' · ').pop());
+    if (!viste.has(k)) { viste.add(k); tappe.push(Object.assign({ chi: chi || primoNome(x) }, e)); }
+  }
+  tappe.sort((a, b) => a.y - b.y);
+  const salto = Math.max(1, tappe.length / 38), scelte = Array.from({ length: Math.min(38, tappe.length) }, (_, i) => tappe[Math.floor(i * salto)]);
+  const EFFETTI = { Birth: 'tira ancora', Marriage: 'avanza di 2', Emigration: 'avanza di 3', Immigration: 'avanza di 3', Residence: 'torna indietro di 1', Occupation: 'fermo un turno' };
+  const celle = [{ inizio: 'PARTENZA' }, ...scelte, { inizio: 'ARRIVO' }], COL = 8, lw = 156, lh = Math.min(132, 700 / Math.ceil(celle.length / COL));
+  const posto = i => { const r = Math.floor(i / COL), k = i % COL, col = r % 2 ? COL - 1 - k : k; return [83 + col * lw, 215 + r * lh]; };
+  let s = `<path d="${celle.map((_, i) => { const [x, y] = posto(i); return (i ? 'L' : 'M') + r1(x + lw / 2) + ' ' + r1(y + lh / 2); }).join(' ')}" fill="none" stroke="${t.legno}" stroke-width="14" stroke-linejoin="round" opacity=".35"/>`;
+  celle.forEach((e, i) => {
+    const [x, y] = posto(i), c = x + lw / 2, col = t.tinte[i % t.tinte.length];
+    s += `<rect x="${r1(x + 6)}" y="${r1(y + 6)}" width="${lw - 12}" height="${r1(lh - 12)}" rx="${t.stile === 'futuro' ? 3 : 16}" fill="${t.carta}" stroke="${col}" stroke-width="3"/>` + testo(x + 20, y + 24, String(i), 14, col, { peso: 700 });
+    if (e.inizio) { s += testo(c, y + lh / 2 + 4, e.inizio, 24, t.oro, { font: 'titolo', larg: lw - 30 }) + (i ? testo(c, y + lh / 2 + 30, primoNome(id), 17, t.inchiostro, { larg: lw - 24, mio: true }) : ''); return; }
+    s += testo(c, y + lh * .34, e.a, 16, t.inchiostro, { larg: lw - 40, peso: 700 }) + testo(c, y + lh * .5, e.chi + " · " + e.y, 14, t.inchiostro, { larg: lw - 24, mio: true }) + testo(c, y + lh * .65, e.b.split(' · ').pop(), 12, t.tenue, { larg: lw - 24, mio: true })
+      + (EFFETTI[e.tipo] ? testo(c, y + lh - 17, EFFETTI[e.tipo], 13, col, { stile: 'italic', larg: lw - 24 }) : '');
+  });
+  return { W, H, corpo: s + cornice(W, H, t) + testata(W, t, 'Gioco dell\'oca di famiglia', 50) + dedica(W / 2, 954, W, t, 'Un dado, un segnalino a testa: vince chi arriva per primo.') };
 }
 
 /** solo i caratteri incorporati che il disegno usa davvero: viaggiano dentro SVG e PNG */
@@ -277,18 +485,21 @@ function caratteriUsati(corpo) {
   const css = Object.entries(typeof CARATTERI === 'undefined' ? {} : CARATTERI).filter(([n]) => corpo.includes(`font-family="'${n}'`)).map(([n, d]) => `@font-face{font-family:'${n}';src:url(data:font/ttf;base64,${d})}`).join('');
   return css ? `<style>${css}</style>` : '';
 }
-const FN = { albero, costellazione, ventaglio, attestato, nozze, vita };
+const FN = { albero, costellazione, ventaglio, attestato, nozze, vita, legame, fiume, casa, calendario, carte, nomi, oca };
 /** SVG autonomo della stampa scelta */
 function disegna() {
   const t = T = TEMI[OP.tema], id = soggetto(), d = FN[OP.tipo](t, id);
-  return { W: d.W, H: d.H, nome: (TIPI[OP.tipo][0] + '_' + nome(id)).replace(/[^\p{L}\p{N}]+/gu, '_'),
+  return { W: d.W, H: d.H, nome: (tr(TIPI[OP.tipo][0]) + '_' + nome(id)).replace(/[^\p{L}\p{N}]+/gu, '_'),
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${d.W} ${d.H}" width="${d.W}" height="${d.H}"><defs>${caratteriUsati(d.corpo)}<radialGradient id="bruno" cx="50%" cy="50%" r="72%"><stop offset="62%" stop-color="#3a1d08" stop-opacity="0"/><stop offset="100%" stop-color="#3a1d08" stop-opacity=".55"/></radialGradient><radialGradient id="alone1"><stop offset="0" stop-color="${t.oro}" stop-opacity=".2"/><stop offset="1" stop-color="${t.oro}" stop-opacity="0"/></radialGradient><radialGradient id="alone2"><stop offset="0" stop-color="${t.oro2 || t.oro}" stop-opacity=".18"/><stop offset="1" stop-color="${t.oro2 || t.oro}" stop-opacity="0"/></radialGradient><radialGradient id="carta" cx="50%" cy="45%" r="75%"><stop offset="55%" stop-color="${t.carta}"/><stop offset="100%" stop-color="${t.carta2}"/></radialGradient></defs><rect width="${d.W}" height="${d.H}" fill="url(#carta)"/>${sfondo(d.W, d.H, t)}${d.corpo}</svg>` };
 }
 function imposta(o) {
   if (o.tipo && !TIPI[o.tipo]) throw new Error('Tipo di stampa sconosciuto: ' + Object.keys(TIPI).join(', '));
   if (o.tema && !TEMI[o.tema]) throw new Error('Tema sconosciuto: ' + Object.keys(TEMI).join(', '));
-  for (const k of ['tipo', 'tema', 'titolo', 'dedica', 'id']) if (o[k] != null) OP[k] = o[k];
-  if (o.generazioni) OP.gen = Math.max(2, Math.min(5, o.generazioni));
+  for (const k of ['tipo', 'tema', 'titolo', 'dedica', 'id', 'id2']) if (o[k] != null) OP[k] = o[k];
+  if (o.generazioni) OP.gen = Math.max(1, Math.min(5, o.generazioni));
+  if (o.carta && CARTE[o.carta]) OP.carta = o.carta;
+  if (['tutti', 'vivi', 'morti'].includes(o.chi)) OP.chi = o.chi;
+  if (o.con_morte != null) OP.morte = !!o.con_morte;
 }
 const scaricaStampaSvg = () => { const d = disegna(); scaricaBlob(new Blob([d.svg], { type: 'image/svg+xml' }), d.nome + '.svg'); };
 /** PNG ad alta risoluzione (circa A3 a 200 punti) */
@@ -305,30 +516,45 @@ const scaricaStampaPng = async () => { const r = await png(); scaricaBlob(r.blob
 function stampa() {
   const d = disegna(), vecchio = $('#foglioStampa'); if (vecchio) vecchio.remove();
   const f = document.createElement('div'); f.id = 'foglioStampa';
-  f.innerHTML = `<style>@page{size:${d.W > d.H ? 'landscape' : 'portrait'};margin:6mm}</style>${d.svg}`;
+  f.innerHTML = `<style>@page{size:${OP.carta} ${d.W > d.H ? 'landscape' : 'portrait'};margin:6mm}</style>${d.svg}`;
   document.body.appendChild(f);
   window.addEventListener('afterprint', () => f.remove(), { once: true });
   window.print();
 }
 
+/** altezza del testo più piccolo sulla carta scelta, per non stampare cose illeggibili */
+function leggibilita() {
+  const d = disegna(), corpi = [...d.svg.matchAll(/<text [^>]*font-size="([\d.]+)"/g)].map(m => +m[1]);
+  const mm = Math.min(...corpi) * CARTE[OP.carta] / Math.max(d.W, d.H);
+  const testo = 'Testo più piccolo su ' + OP.carta + ': circa ' + mm.toFixed(1).replace('.', ',') + ' mm';
+  return { mm, html: mm < 1.8 ? `<b>⚠ ${testo}: si legge male.</b> Scegli meno generazioni o un foglio più grande.` : testo + ' · si legge bene' };
+}
 function vistaHtml() {
   const id = soggetto(), persone = Object.keys(DB.people).map(i => [i, nome(i) + (anni(i) ? ' (' + anni(i) + ')' : '')]).sort((a, b) => a[1].localeCompare(b[1]));
   const opz = (l, v) => l.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   return `<div class="stampe"><h2>Stampe d'arte</h2><p class="sub">Da incorniciare o regalare: scegli il disegno, la persona e il colore. <b>Tutto viene creato su questo computer.</b></p>
     <div class="tessere">${Object.entries(TIPI).map(([k, [n, s]]) => `<button class="tessera${k === OP.tipo ? ' on' : ''}" data-st="${k}"><b>${esc(n)}</b><small>${esc(s)}</small></button>`).join('')}</div>
     <div class="stbar"><label>Persona <select id="stp">${opz(persone, id)}</select></label>
+      ${OP.tipo === 'legame' ? `<label>Seconda persona <select id="stp2">${opz(persone, secondo(id))}</select></label>` : ''}
+      ${OP.tipo === 'calendario' ? `<label>Chi <select id="stchi">${opz([['tutti', 'Tutti'], ['vivi', 'Solo i vivi'], ['morti', 'Solo i defunti']], OP.chi)}</select></label>${OP.chi === 'vivi' ? '' : `<label>Date dei defunti <select id="stmorte">${opz([['no', 'Solo la nascita'], ['si', 'Nascita e morte']], OP.morte ? 'si' : 'no')}</select></label>`}` : ''}
       <label>Colore <select id="stt">${opz(Object.entries(TEMI).map(([k, t]) => [k, t.nome]), OP.tema)}</select></label>
-      ${['albero', 'costellazione', 'ventaglio'].includes(OP.tipo) ? `<label>Generazioni <select id="stg">${opz([2, 3, 4, 5].filter(n => n < 5 || OP.tipo !== 'albero').map(n => [String(n), String(n)]), String(Math.min(OP.gen, OP.tipo === 'albero' ? 4 : 5)))}</select></label>` : ''}
+      ${massima() ? `<label>Profondità <select id="stg">${opz(PROFONDITA.slice(1, massima() + 1).map((n, i) => [String(i + 1), (i + 1) + ' · ' + n]), String(Math.min(OP.gen, massima())))}</select></label>` : ''}
+      <label>Foglio <select id="stc">${opz(Object.keys(CARTE).map(k => [k, k]), OP.carta)}</select></label>
       <label>Titolo <input id="sti" value="${esc(OP.titolo)}" placeholder="lascia vuoto per quello consigliato"></label>
       <label>Dedica <input id="std" value="${esc(OP.dedica)}" placeholder="es. Per i tuoi 80 anni"></label></div>
     <div class="stbar"><button class="btn pri" id="stampa">🖨 Stampa (o salva in PDF)</button><button class="btn" id="stpng">Scarica PNG</button><button class="btn" id="stsvg">Scarica SVG</button></div>
+    <p class="muted" id="stmisura">${leggibilita().html}</p>
     <div id="stanteprima">${disegna().svg}</div></div>`;
 }
 function collega() {
   if (!$('#stanteprima')) return;
-  const rifai = () => { $('#stanteprima').innerHTML = disegna().svg; };
+  const rifai = () => { $('#stanteprima').innerHTML = disegna().svg; $('#stmisura').innerHTML = leggibilita().html; };
+  $('#stc').onchange = e => { OP.carta = e.target.value; rifai(); };
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { OP.tipo = b.dataset.st; OP.titolo = ''; render(); });
   $('#stp').onchange = e => { OP.id = e.target.value; rifai(); };
+  if ($('#stp2')) $('#stp2').onchange = e => { OP.id2 = e.target.value; rifai(); };
+  if ($('#stchi')) $('#stchi').onchange = e => { OP.chi = e.target.value; render(); };
+  if ($('#stmorte')) $('#stmorte').onchange = e => { OP.morte = e.target.value === 'si'; rifai(); };
   $('#stt').onchange = e => { OP.tema = e.target.value; rifai(); };
   if ($('#stg')) $('#stg').onchange = e => { OP.gen = +e.target.value; rifai(); };
   $('#sti').oninput = e => { OP.titolo = e.target.value; rifai(); };
@@ -338,7 +564,7 @@ function collega() {
   $('#stpng').onclick = () => scaricaStampaPng().catch(e => setBanner(e.message, true));
 }
 /** un database nuovo: la persona scelta prima non vale più */
-function azzera() { OP.id = null; OP.titolo = OP.dedica = ''; }
+function azzera() { OP.id = OP.id2 = null; OP.titolo = OP.dedica = ''; }
 
-return { TIPI, TEMI, OP, imposta, disegna, png, stampa, scaricaStampaSvg, scaricaStampaPng, vistaHtml, collega, azzera };
+return { TIPI, TEMI, OP, leggibilita, imposta, disegna, png, stampa, scaricaStampaSvg, scaricaStampaPng, vistaHtml, collega, azzera };
 })();

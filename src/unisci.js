@@ -25,7 +25,7 @@ const daDecidere = r => r.agganci.filter(g => g.stato === 'proposta' && g.p >= S
 
 /** schede «sono la stessa persona?» */
 function htmlAgganci(r, MAX) {
-  const perche = g => `<small>${g.motivi.length ? '✓ ' + esc(g.motivi.join(' · ')) : ''}${g.contro.length ? '<br>✗ ' + esc(g.contro.join(' · ')) : ''}${g.mancanti.length ? '<br>? non trovo nell’albero aperto: ' + esc(g.mancanti.slice(0, 5).join(', ')) : ''}</small>`;
+  const perche = g => `<small>${g.motivi.length ? '✓ ' + esc(g.motivi.map(I18N.t).join(' · ')) : ''}${g.contro.length ? '<br>✗ ' + esc(g.contro.map(I18N.t).join(' · ')) : ''}${g.mancanti.length ? '<br>? non trovo nell’albero aperto: ' + esc(g.mancanti.slice(0, 5).join(', ')) : ''}</small>`;
   const proposte = r.agganci.filter(g => g.stato === 'proposta').sort((x, y) => y.p - x.p);
   const fatti = r.agganci.filter(g => g.stato !== 'proposta' && g.stato !== 'separate');
   const separate = r.agganci.filter(g => g.stato === 'separate');
@@ -37,7 +37,7 @@ function htmlAgganci(r, MAX) {
     ${proposte.slice(0, MAX).map(g => `<div class="un-conf"><p><span class="un-perc ${g.p >= 75 ? 'alta' : ''}">${g.p}%</span> Nel file «${esc(g.file)}»: <b>${esc(g.b)}</b> → nell’albero aperto: <b>${esc(g.a)}</b></p>${perche(g)}
       <p class="un-azioni"><button class="btn primary" data-unsi="${esc(g.k)}" data-ha="${esc(g.ha)}"${UN.auto ? ' disabled' : ''}>Sì, aggancia</button> <button class="btn" data-unno="${esc(g.k)}"${UN.auto ? ' disabled' : ''}>No, sono diverse</button>
       ${(g.altri || []).map(x => `<button class="linkino" data-unsi="${esc(g.k)}" data-ha="${esc(x.ha)}"${UN.auto ? ' disabled' : ''}>è invece ${esc(x.a)} (${x.p}%)</button>`).join(' ')}</p></div>`).join('')}`;
-  if (fatti.length) h += `<h3>Agganciate (${fatti.length})</h3>${fatti.slice(0, MAX).map(g => `<div class="un-conf fatto"><p><b>${esc(g.b)}</b> = <b>${esc(g.a)}</b> <em>· ${ET[g.stato]}${g.perche ? ': ' + esc(g.perche) : ''}</em> ${UN.auto ? '' : `<button class="linkino" data-unno="${esc(g.k)}">sgancia</button>`}</p>${perche(g)}</div>`).join('')}`;
+  if (fatti.length) h += `<h3>Agganciate (${fatti.length})</h3>${fatti.slice(0, MAX).map(g => `<div class="un-conf fatto"><p><b>${esc(g.b)}</b> = <b>${esc(g.a)}</b> <em>· ${I18N.t(ET[g.stato])}${g.perche ? ': ' + esc(I18N.t(g.perche)) : ''}</em> ${UN.auto ? '' : `<button class="linkino" data-unno="${esc(g.k)}">sgancia</button>`}</p>${perche(g)}</div>`).join('')}`;
   if (separate.length) h += `<p class="note">Tenute distinte per tua scelta: ${separate.map(g => `${esc(g.b)} <button class="linkino" data-unripensa="${esc(g.k)}">ripensaci</button>`).join(', ')}</p>`;
   if (!UN.auto) h += r.liberi.filter(l => l.daFile.length && l.daAlbero.length).map(l => `<details class="un-mano"><summary><b>Aggancia a mano</b>: scegli tu quale persona è quale («${esc(l.file)}»)</summary>
     <label>Persona del file<input list="und${l.fi}" data-unda="${l.fi}" placeholder="scrivi un nome…"></label><datalist id="und${l.fi}">${l.daFile.map(x => `<option value="${esc(x.t)}" data-h="${esc(x.h)}">`).join('')}</datalist>
@@ -45,7 +45,7 @@ function htmlAgganci(r, MAX) {
     <button class="btn" data-unmano="${l.fi}">Aggancia</button></details>`).join('');
   return h;
 }
-const contaTipi = c => Object.entries(c).map(([t, n]) => n + ' ' + (UNIONE.NOME_TIPO[t] || t)).join(', ') || 'niente';
+const contaTipi = c => Object.entries(c).map(([t, n]) => n + ' ' + I18N.t(UNIONE.NOME_TIPO[t] || t)).join(', ') || I18N.t('niente');
 
 function viewUnisci() {
   const persone = Object.keys(DB.people).length;
@@ -65,7 +65,7 @@ function viewUnisci() {
     const MAX = 200;
     const conflitti = r.conflitti.slice(0, MAX).map(c => {
       const opz = (v, et, val, data) => `<label class="${c.scelta === v ? 'sel' : ''}"><input type="radio" name="${esc(c.k)}" value="${v}" data-unscelta="${esc(c.k)}"${c.scelta === v ? ' checked' : ''}${UN.auto ? ' disabled' : ''}>
-        <span><small>${et} · modificato ${data ? new Date(data * 1000).toLocaleDateString('it-IT') : 'data non nota'}${c.recente === v ? ' · <b>più recente</b>' : ''}</small>${esc(val)}</span></label>`;
+        <span><small>${et} · modificato ${data ? new Date(data * 1000).toLocaleDateString(I18N.codice) : I18N.t('data non nota')}${c.recente === v ? ' · <b>più recente</b>' : ''}</small>${esc(val)}</span></label>`;
       return `<div class="un-conf"><p><b>${esc(c.chi)}</b> — ${esc(c.campo)}</p>${opz('A', 'Albero aperto', c.attuale, c.dataA)}${opz('N', esc(c.file), c.nuovo, c.dataN)}</div>`;
     }).join('');
     const diversi = r.riepilogo.map(x => x.identificativo

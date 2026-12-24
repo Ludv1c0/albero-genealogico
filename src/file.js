@@ -369,6 +369,7 @@ function avvio() {
     }
     if ((x = t('data-place'))) { setView('map'); const el = document.getElementById('pl-' + norm(x.dataset.place).replace(/[^a-z0-9]+/g, '-')); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }
   });
+  I18N.avvia();
   schermataIniziale();
 }
 avvio();

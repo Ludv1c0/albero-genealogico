@@ -305,3 +305,12 @@ h2{font-size:18px}
   #foglioStampa{display:block}
   #foglioStampa svg{width:100%;height:auto;max-height:96vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* lingue */
+select.lingue{font:inherit;cursor:pointer}
+select.lingue.mini{background:transparent;color:inherit;border:1px solid transparent;border-radius:8px;font-size:12px;opacity:.7;max-width:110px;padding:2px}
+select.lingue.mini:hover,select.lingue.mini:focus{opacity:1;border-color:#8886}
+select.lingue option{color:initial}
+/* da destra a sinistra: testi e pannelli si specchiano, i disegni degli alberi no */
+[dir=rtl] .stage,[dir=rtl] #stanteprima,[dir=rtl] .stage svg{direction:ltr}
+[dir=rtl] input,[dir=rtl] textarea{text-align:right}

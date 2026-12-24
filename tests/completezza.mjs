@@ -9,7 +9,7 @@ mkdirSync(out, { recursive: true });
 const radice = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const porta = 9800 + Math.floor(Math.random() * 90);
-const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--lang=it-IT', '--accept-lang=it-IT', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 try {
   let pagina;

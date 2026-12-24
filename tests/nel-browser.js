@@ -374,6 +374,10 @@
       t('la scheda mostra l\'anteprima', VIEW === 'stampe' && !!document.querySelector('#stanteprima svg'));
       const png = await STAMPE.png(); t('esporta in PNG', png.blob.size > 20000 && /\.png$/.test(png.nome), png.blob.size);
       api('crea_stampa', { tipo: 'vita', tema: 'pergamena' }); t('corsivo incorporato nell\'immagine', /@font-face\{font-family:'Dancing Script'/.test(STAMPE.disegna().svg));
+      api('crea_stampa', { tipo: 'ventaglio', tema: 'pergamena', generazioni: 2, carta: 'A3' }); const poche = STAMPE.leggibilita().mm;
+      api('crea_stampa', { tipo: 'ventaglio', generazioni: 5, carta: 'A4' }); const molte = STAMPE.leggibilita();
+      t('meno generazioni = testo più grande', poche > molte.mm * 1.3, [poche, molte.mm]);
+      t('avvisa se si legge male', molte.mm >= 1.8 || /si legge male/.test(molte.html), molte);
       t('scaricare chiede conferma', Albero.elenco().find(x => x.nome === 'scarica_stampa').conferma);
       setView('nuclei');
     }
@@ -382,6 +386,50 @@
     await Albero.carica(bytes(PACCHETTO).buffer, 'prova.gpkg');
     api('nuova_persona', { dati: nuova('NelPacchetto', 'M') });
     R.gpkg = await b64((await Albero.esporta()).blob);
+
+    // ---- creazioni nuove, calendario con scelta di chi mostrare
+    for (const tipo of ['legame', 'fiume', 'casa', 'calendario', 'carte', 'nomi', 'oca']) {
+      api('crea_stampa', { tipo, tema: 'pergamena' }); const svg = STAMPE.disegna().svg;
+      t('disegno ' + tipo, !new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror') && !/NaN|undefined|\[object/.test(svg), svg.match(/.{60}(NaN|undefined|\[object).{40}/));
+    }
+    const vociCal = () => (STAMPE.disegna().svg.match(/>[✶†] /g) || []).length;
+    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', con_morte: true }); const tutti = vociCal();
+    api('crea_stampa', { tipo: 'calendario', chi: 'tutti', con_morte: false }); const nascite = vociCal();
+    api('crea_stampa', { tipo: 'calendario', chi: 'vivi' }); const vivi = STAMPE.disegna().svg;
+    api('crea_stampa', { tipo: 'calendario', chi: 'morti', con_morte: false }); const morti = STAMPE.disegna().svg;
+    t('calendario: senza date di morte ci sono meno voci', nascite < tutti && !/>† /.test(morti), nascite + ' ' + tutti);
+    t('calendario: i soli vivi non hanno date di morte', !/>† /.test(vivi));
+    STAMPE.imposta({ chi: 'tutti', con_morte: true }); setView('stampe');
+    t('calendario: le due scelte sono nella barra', !!$('#stchi') && !!$('#stmorte'));
+    // ---- lingue
+    const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
+    const codici = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'de', 'ja'];
+    t('nove lingue oltre all\'italiano', codici.every(c => I18N.elenco()[c]), Object.keys(I18N.elenco()));
+    for (const c of codici) {
+      const l = LINGUE[c], rotte = Object.entries(l.testi).filter(([k, v]) => !v || segni(k) !== segni(v)).map(([k]) => k);
+      t('lingua ' + c + ' coerente', !rotte.length && l._mesi.length === 12 && Object.keys(l.testi).length >= 750, rotte.slice(0, 3).join(' | '));
+    }
+    t('le lingue hanno le stesse frasi', codici.every(c => Object.keys(LINGUE[c].testi).sort().join() === Object.keys(LINGUE.en.testi).sort().join()),
+      codici.map(c => c + ':' + Object.keys(LINGUE[c].testi).length).join(' '));
+    t('con il browser in italiano parte in italiano', I18N.codice === 'it');
+    I18N.imposta('en'); setView('stampe'); await new Promise(r => setTimeout(r, 150));
+    t('inglese sullo schermo e nel disegno', document.documentElement.lang === 'en' && /Art prints/.test($('#main').textContent) && /Birthday calendar/.test(STAMPE.disegna().svg));
+    t('la scelta resta salvata nel browser', localStorage.getItem('albero-lingua') === 'en' && I18N.rileva() === 'en');
+    I18N.imposta('ar'); t('arabo da destra a sinistra', document.documentElement.dir === 'rtl');
+    window.__rubato = 0;
+    I18N.aggiungi({ _codice: 'pt', _nome: 'Português', testi: { "Stampe d'arte": '<img src=x onerror="window.__rubato=1">Arte' } });
+    I18N.imposta('pt'); setView('stampe'); await new Promise(r => setTimeout(r, 150));
+    t('lingua aggiunta: testo, mai codice', !window.__rubato && !$('#main img') && /onerror/.test($('#main').textContent));
+    t('lingua aggiunta conservata nel browser', !!JSON.parse(localStorage.getItem('albero-lingue-extra')).pt && !!I18N.elenco().pt);
+    let no = false; try { I18N.aggiungi({ testi: {} }); } catch (e) { no = true; } t('file di lingua sbagliato rifiutato', no);
+    const foglio = I18N.modello();
+    t('il foglio modello ha tutte le frasi', foglio.split('\n').length > 750 && /^\ufeffitaliano\ten\txx\n/.test(foglio));
+    const compilato = foglio.replace('italiano\ten\txx', 'italiano\ten\tru').replace('_nome\tEnglish\t', '_nome\tEnglish\tРусский').replace("Stampe d'arte\tArt prints\t", "Stampe d'arte\tArt prints\t'+ Печать");
+    const lette = I18N.daTabella(compilato);
+    t('dal foglio si legge solo la lingua nuova', lette.length === 1 && lette[0]._codice === 'ru' && lette[0].testi["Stampe d'arte"] === '+ Печать', JSON.stringify(lette).slice(0, 200));
+    localStorage.removeItem('albero-lingue-extra'); I18N.imposta('it'); setView('nuclei');
+    t('tornando all\'italiano i testi sono quelli di prima', /Nuclei familiari/.test(document.body.textContent) && document.documentElement.dir === 'ltr');
+    localStorage.removeItem('albero-lingua');
 
     // ---- file esportato per la prova con Gramps (dati originali + un ramo di prova)
     await Albero.carica(bytes(DATI).buffer, 'prova.gramps');

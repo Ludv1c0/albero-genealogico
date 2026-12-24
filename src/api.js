@@ -211,10 +211,11 @@ comando('unione_esegui', 'Crea il database unito (file nuovo) con le scelte fatt
   await eseguiUnione(true); return { ok: true };
 }, C_);
 
-const STIPI = ['albero','costellazione','ventaglio','attestato','nozze','vita'], STEMI = ['pergamena','botanico','notte','miniatura','araldico','neon','progetto','china'];
-comando('crea_stampa', 'Compone e mostra una stampa artistica (decorativa) nella scheda Stampe d\'arte. Temi: pergamena, botanico, notte (classici), miniatura, araldico (medievali), neon, progetto (futuristici), china (bianco e nero).', obj({ tipo: S('', { enum: STIPI }), tema: S('', { enum: STEMI }), id: S('persona'), titolo: S(''), dedica: S(''), generazioni: N('2-5') }, ['tipo']), a => {
+const STIPI = ['albero','costellazione','ventaglio','attestato','nozze','vita','legame','fiume','casa','calendario','carte','nomi','oca'], STEMI = ['pergamena','botanico','notte','miniatura','araldico','neon','progetto','china'];
+comando('crea_stampa', 'Compone e mostra una stampa artistica (decorativa) nella scheda Stampe d\'arte. Temi: pergamena, botanico, notte (classici), miniatura, araldico (medievali), neon, progetto (futuristici), china (bianco e nero). Tipi: albero, costellazione, ventaglio, attestato, nozze, vita (pergamena di una vita), legame (relazione tra due persone, con id e id2), fiume (vite nel tempo), casa (un piano per generazione), calendario, carte (figurine), nomi (nomi ricorrenti), oca (gioco dell\'oca).', obj({ tipo: S('', { enum: STIPI }), tema: S('', { enum: STEMI }), id: S('persona'), id2: S('solo per legame: la seconda persona'), titolo: S(''), dedica: S(''), generazioni: N('profondità 1-5 (1 = genitori)'), carta: S('foglio', { enum: ['A4','A3','A2'] }), chi: S('solo calendario', { enum: ['tutti','vivi','morti'] }), con_morte: { type: 'boolean', description: 'solo calendario: anche la data di morte' } }, ['tipo']), a => {
   if (a.id) serve(a.id);
-  STAMPE.imposta(a); setView('stampe'); return { mostrata: a.tipo, tema: STAMPE.OP.tema };
+  if (a.id2) serve(a.id2);
+  STAMPE.imposta(a); setView('stampe'); return { mostrata: a.tipo, tema: STAMPE.OP.tema, testo_minimo_mm: +STAMPE.leggibilita().mm.toFixed(1) };
 });
 comando('scarica_stampa', 'Scarica (png o svg) o manda in stampa la stampa mostrata.', obj({ formato: S('', { enum: ['png','svg','stampa'] }) }, ['formato']), async a => {
   if (a.formato === 'svg') STAMPE.scaricaStampaSvg(); else if (a.formato === 'png') await STAMPE.scaricaStampaPng(); else STAMPE.stampa();

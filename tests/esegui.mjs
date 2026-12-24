@@ -19,7 +19,7 @@ with tarfile.open(sys.argv[2],'w:gz',format=tarfile.USTAR_FORMAT) as t:
 `, dati, path.join(out, 'ingresso.gpkg')]);
 
 const porta = 9333 + Math.floor(Math.random() * 500);
-const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--lang=it-IT', '--accept-lang=it-IT', '--remote-debugging-port=' + porta, '--user-data-dir=' + mkdtempSync(path.join(tmpdir(), 'alb-')), '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 try {
   let pagina;
   for (let i = 0; i < 60 && !pagina; i++) {
