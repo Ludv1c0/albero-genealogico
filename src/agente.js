@@ -191,7 +191,7 @@ function storico() {
   const lista = leggiChat();
   pannello().innerHTML = `<div class="aih"><b>Assistente · conversazioni</b><button id="aix" aria-label="Chiudi">×</button></div>
   <div class="aib"><button type="button" class="btn" id="aiback">← Torna alla chat</button>
-    ${lista.length ? lista.map(v => `<div class="aivoce${v.id === chatId ? ' attiva' : ''}"><button type="button" data-chat="${esc(v.id)}"><b>${esc(v.titolo)}</b><small>${new Date(v.ora).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}${v.file ? ' · ' + esc(v.file) : ''}</small></button><button type="button" data-via="${esc(v.id)}" aria-label="Cancella conversazione">×</button></div>`).join('') : '<p class="note">Ancora nessuna conversazione.</p>'}
+    ${lista.length ? lista.map(v => `<div class="aivoce${v.id === chatId ? ' attiva' : ''}"><button type="button" data-chat="${esc(v.id)}"><b>${esc(v.titolo)}</b><small>${new Date(v.ora).toLocaleString(I18N.codice, { dateStyle: 'short', timeStyle: 'short' })}${v.file ? ' · ' + esc(v.file) : ''}</small></button><button type="button" data-via="${esc(v.id)}" aria-label="Cancella conversazione">×</button></div>`).join('') : '<p class="note">Ancora nessuna conversazione.</p>'}
     <p class="note">Si conservano le <b>ultime ${MASSIMO_CHAT}</b>, <b>solo in questo browser</b>. Contengono dati dell'albero: su un computer condiviso cancellale.</p>
     ${lista.length ? '<button type="button" class="btn danger" id="aivia">Cancella tutte</button>' : ''}</div>`;
   $('#aix').onclick = apri;

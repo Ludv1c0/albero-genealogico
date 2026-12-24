@@ -184,14 +184,37 @@ the downloaded file (then **any site** you visit can query it while it runs).
 
 ## Telegram backup (optional)
 
-> **Tested only with a fake server**, not with a real bot.
+> Sending, finding files and downloading through the local bridge were checked with a real bot on
+> Chrome for Mac; the rest with a fake server.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy the **token**.
 2. Write to the bot, or add it to a group.
-3. In groups: `/setprivacy` → **Disable**, remove and re-add the bot, make it **administrator**.
+3. In groups: `/setprivacy` → **Disable**, remove and re-add the bot and, if you can, make it
+   **administrator**.
 4. In the program press **Telegram**, paste the token and “Find the chat id”.
 
-The database is then sent after every change and pinned. You can also connect from the start screen
+The database is then sent after every change and pinned.
+
+**Downloading needs one extra step.** Telegram does not allow web pages to download bot files (no
+CORS on that address). The program shows which file is in the chat and its date: download it in
+Telegram and choose it. If you prefer it automatic, run
+[`tools/ponte-telegram.py`](tools/ponte-telegram.py) on your computer and enter
+`http://127.0.0.1:8793` in the Telegram settings: it listens only on your machine, forwards only that
+download to Telegram and writes nothing down. Chrome may ask to allow access to the local network.
+
+A bot also never sees what **it** sent itself, nor what other bots sent, unless the message is pinned.
+If a script posts your files with the same bot, pin them or forward them in the chat.
+
+**Recommended:** let the bot pin messages (make it administrator, or enable “pin messages” in the
+group permissions). Without pinning, the backups it sends **cannot be found from another device**.
+
+**The bot does not need to be an administrator.** Without that right it may be unable to pin: it still
+sends the backups and reads the database files other people post (not those of other bots, and only
+for 24 hours). Each time you open a file it tells you the date and time of the latest database it can
+see, so that you can **forward** any later one into the chat. In a channel, Telegram lets a bot post
+only if it is an administrator.
+
+ You can also connect from the start screen
 and open the latest backup. **The newest version wins**, even if someone else sent it, and your unsent
 changes are downloaded first. A bot cannot read the whole chat history: keep the last backup pinned.
 Recovery works up to 20 MB.

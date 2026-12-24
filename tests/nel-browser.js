@@ -268,7 +268,7 @@
       let msg = ''; try { await TG.recupera({ token: '123:abc', chat: '5' }); } catch (e) { msg = e.message; }
       t('un file non valido non viene caricato', /non è un database/.test(msg) && /_backup_/.test(G.S.nomeFile), msg);
       fissato = null; { const x = JSON.parse(localStorage.getItem('albero-telegram') || '{}'); delete x.visto; localStorage.setItem('albero-telegram', JSON.stringify(x)); } msg = ''; try { await TG.recupera({ token: '123:abc', chat: '5' }); } catch (e) { msg = e.message; }
-      t('se non c\'è nulla lo dice', /non trovo/.test(msg), msg);
+      t('se non c\'è nulla lo dice', /non trovo/.test(msg) && /inoltralo/.test(msg), msg);
       guasto = true; api('nuova_persona', { dati: nuova('Persa', 'F') }); await un(10000);
       t('se l\'invio fallisce lo dice', /NON riuscito/.test($id('banner').textContent) && /⚠/.test($id('tg').textContent));
       // dalla pagina di apertura dei file
@@ -316,7 +316,40 @@
       spedito = new File([(await spedito.text()).replace(/handle="_/g, 'handle="_z').replace(/hlink="_/g, 'hlink="_z').replace(/change="\d+"/g, 'change="' + (Math.floor(Date.now() / 1000) + 200000) + '"')], 'estraneo.gramps');
       await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(500);
       t('un albero estraneo non sostituisce il mio', G.S.nomeFile === 'locale.gramps' && /DIVERSO/.test($id('banner').textContent), G.S.nomeFile);
-      chiudiDlg(); window.scaricaBlob = veroScarica;
+      chiudiDlg();
+      // ---- bot non amministratore: invia, non fissa, dice fin dove vede
+      const conLimiti = window.fetch, risposta = x => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } });
+      fissato = null; localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));
+      window.fetch = async (u, o) => {
+        if (/pinChatMessage/.test(u)) return risposta({ ok: false, description: 'not enough rights to manage pinned messages' });
+        if (/getChatMember/.test(u)) return risposta({ ok: true, result: { status: 'member' } });
+        if (/getChat\?/.test(u)) return risposta({ ok: true, result: { type: 'supergroup' } });
+        if (/getUpdates/.test(u)) return risposta({ ok: true, result: [] });
+        return conLimiti(u, o);
+      };
+      await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(400);
+      t('bot non amministratore senza file: chiede di inoltrare', /non vede nessun database/.test(($id('tgnota') || {}).textContent || ''), ($id('tgnota') || {}).textContent);
+      api('nuova_persona', { dati: nuova('SenzaPin', 'F') }); await un(10000);
+      t('senza diritti invia lo stesso e non dà errore', /non fissato/.test(TG.S.stato) && !TG.S.errore, TG.S.errore || TG.S.stato);
+      await apriFile(new File([bytes(DATI)], 'locale.gramps')); await un(600);
+      t('alla riapertura dice data e ora dell\'ultimo che vede, o lo carica', /L'ultimo database che vedo è del .+ alle \d\d:\d\d/.test(($id('tgnota') || {}).textContent || '') || /più recente/.test($id('dlg').textContent), ($id('tgnota') || {}).textContent);
+      chiudiDlg(); TG.azzera(); t('cambiando file l\'avviso sparisce', !$id('tgnota'));
+      // ---- Telegram non lascia scaricare i file: si sceglie a mano, oppure si passa dal ponte
+      window.fetch = conLimiti;
+      const indirizzi = [];
+      window.fetch = async (u, o) => {
+        if (/\/file\/bot/.test(u)) { indirizzi.push(u); if (u.startsWith('https://api.telegram.org')) throw new TypeError('Failed to fetch'); return new Response(spedito); }
+        return conLimiti(u, o);
+      };
+      spedito = new File([bytes(DATI)], 'bloccato.gramps'); fissato = { date: 1795000000, document: { file_unique_id: 'b1', file_id: 'b1', file_name: 'bloccato.gramps', file_size: spedito.size } };
+      localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5' }));
+      await TG.recupera({ token: '123:abc', chat: '5' }); await un(300);
+      t('scaricamento impedito: dice quale file e lo fa scegliere', !!$id('tgfile') && /bloccato\.gramps/.test($id('dlg').textContent) && !/Failed to fetch/.test($id('dlg').textContent), $id('dlg').textContent.slice(0, 150));
+      chiudiDlg();
+      await TG.recupera({ token: '123:abc', chat: '5', ponte: 'http://127.0.0.1:8793' }); await un(300); chiudiDlg();
+      t('col ponte scarica e apre', indirizzi.some(u => u.startsWith('http://127.0.0.1:8793/file/bot')) && G.S.nomeFile === 'bloccato.gramps', G.S.nomeFile);
+      window.fetch = conLimiti;
+      window.scaricaBlob = veroScarica;
       window.fetch = vero; window.confirm = veroConfirm; localStorage.removeItem('albero-telegram'); TG.azzera();
     }
 
@@ -422,6 +455,14 @@
     t('lingua aggiunta: testo, mai codice', !window.__rubato && !$('#main img') && /onerror/.test($('#main').textContent));
     t('lingua aggiunta conservata nel browser', !!JSON.parse(localStorage.getItem('albero-lingue-extra')).pt && !!I18N.elenco().pt);
     let no = false; try { I18N.aggiungi({ testi: {} }); } catch (e) { no = true; } t('file di lingua sbagliato rifiutato', no);
+    // avviso di recupero di emergenza e di chiusura: tradotti anche loro
+    await Albero.carica(bytes(DATI).buffer, 'prova.gramps'); chiudiDlg(); api('nuova_persona', { dati: nuova('Bozza', 'F') }); await new Promise(r => setTimeout(r, 1500));
+    I18N.imposta('en'); await schermataIniziale(); await new Promise(r => setTimeout(r, 200));
+    const rip = $('#riprendi').textContent;
+    t('recupero di emergenza tradotto', !$('#riprendi').hidden && /Emergency/.test(rip) && !/Emergenza|modifiche|SCONSIGLIATO|copia sta/.test(rip), rip.slice(0, 200));
+    allarmeSalvataggio(); await new Promise(r => setTimeout(r, 200));
+    t('avviso di chiusura tradotto', !/Non hai|perderai|Continua/.test($('#dlg').textContent), $('#dlg').textContent); chiudiDlg();
+    I18N.imposta('it');
     const foglio = I18N.modello();
     t('il foglio modello ha tutte le frasi', foglio.split('\n').length > 750 && /^\ufeffitaliano\ten\txx\n/.test(foglio));
     const compilato = foglio.replace('italiano\ten\txx', 'italiano\ten\tru').replace('_nome\tEnglish\t', '_nome\tEnglish\tРусский').replace("Stampe d'arte\tArt prints\t", "Stampe d'arte\tArt prints\t'+ Печать");

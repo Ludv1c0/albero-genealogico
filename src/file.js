@@ -244,7 +244,7 @@ async function schermataIniziale() {
   r.hidden = !b;
   if (!b) return;
   r.innerHTML = `<p>Emergenza${b.salvato ? '' : ' · <b class="errore">ci sono modifiche mai scaricate</b>'}: vuoi riprendere dalle tue ultime modifiche? <b>(SCONSIGLIATO)</b></p>
-    <p>${esc(b.nome)} · ${new Date(b.ora).toLocaleString('it-IT')}. Questa copia sta solo nel browser e può sparire in qualsiasi momento: la via corretta è caricare il file scaricato.</p>
+    <p>${esc(b.nome)} · ${new Date(b.ora).toLocaleString(I18N.codice)}. Questa copia sta solo nel browser e può sparire in qualsiasi momento: la via corretta è caricare il file scaricato.</p>
     <button class="linkino" id="rip">riprendi comunque</button> · <button class="linkino" id="dim">cancella la copia di emergenza</button>`;
   $('#rip').onclick = async () => {
     await G.apri(new TextEncoder().encode(b.xml).buffer, b.nome);

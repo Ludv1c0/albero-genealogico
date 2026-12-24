@@ -78,6 +78,7 @@ const chiaveComposta = nodi => norma([...nodi].map(n => {
 }).join(''));
 function scriviComposto(el, originali, traduzione) {
   const link = originali.filter(n => n.tagName === 'A'), nuovi = [];
+  const stili = originali.filter(n => n.nodeType === 1 && n.tagName !== 'A' && n.tagName !== 'BR');
   const re = /<(b|strong|i|em|a)>([\s\S]*?)<\/\1>|<br\s*\/?>/g;
   let ultimo = 0, m;
   while ((m = re.exec(traduzione))) {
@@ -87,7 +88,7 @@ function scriviComposto(el, originali, traduzione) {
     else if (m[1] === 'a') {                       // il collegamento originale, con i suoi eventi
       const a = link.shift();
       if (a) { if (a._i18nA == null) a._i18nA = a.textContent; a.textContent = m[2]; nuovi.push(a); } else nuovi.push(document.createTextNode(m[2]));
-    } else { const e = document.createElement(m[1]); e.textContent = m[2]; nuovi.push(e); }
+    } else { const e = document.createElement(m[1]); e.textContent = m[2]; const o = stili.find(x => x.tagName === e.tagName); if (o) { stili.splice(stili.indexOf(o), 1); e.className = o.className; } nuovi.push(e); }
   }
   if (ultimo < traduzione.length) nuovi.push(document.createTextNode(traduzione.slice(ultimo)));
   el.replaceChildren(...nuovi);
