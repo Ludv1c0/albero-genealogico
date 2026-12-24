@@ -75,7 +75,7 @@ function pulsante() {
 }
 
 /** manda subito il database aperto; `c` = { token, chat } */
-function invia(c) {
+function invia(c, daSolo) {
   S.coda = S.coda.catch(() => {}).then(async () => {
     // se nel frattempo qualcun altro ha mandato una versione piu' nuova, non la si scavalca
     if (await controlla(c)) return;
@@ -95,11 +95,12 @@ function invia(c) {
     if (!senzaFissare) { const s = leggi(); if (s.chat === c.chat) { s.fissati = [m.message_id]; scrivi(s); } }
     // la notifica di fissaggio arriva un attimo dopo
     if (!senzaFissare) for (const attesa of [2000, 7000]) setTimeout(() => { if (leggi().token === c.token) pulisciAvvisi(c).catch(() => {}); }, attesa);   // se intanto il bot è stato scollegato, niente
-    { const s = leggi(); if (s.chat === c.chat) { s.inviato = firma; scrivi(s); } }
+    { const s = leggi(); if (s.chat === c.chat) { s.inviato = firma; s.inviatoQuando = Date.now(); s.inviatoDaSolo = !!daSolo; scrivi(s); } }
     S.inviate = S.allineate = n; S.base = quando; S.ora = Date.now();
     if (m.document) annota(m.document, quando); S.errore = avviso;
     S.stato = senzaFissare ? 'Backup inviato ma non fissato in alto (il bot non è amministratore): ' + file : 'Ultimo backup inviato: ' + file; pulsante();
     if (avviso) setBanner(avviso, true);
+    if (daSolo) avvisino(I18N.t('✓ Backup automatico inviato su Telegram'));
   }).catch(e => {
     S.errore = 'Backup su Telegram NON riuscito: ' + e.message; pulsante(); setBanner(S.errore, true);
     if (e.riprova) { clearTimeout(S.timer); S.timer = setTimeout(manda, (e.riprova + 1) * 1000); }
@@ -121,7 +122,9 @@ function avvisino(testo) {
 /** se il file è identico all'ultimo inviato si chiede conferma; «OK» si può premere dopo 3 secondi */
 function chiediReinvio() {
   return new Promise(ok => {
-    dlg('Inviare di nuovo?', `<p>Questo database è identico all’ultimo già inviato su Telegram.</p>
+    const s = leggi(), ora = s.inviatoQuando ? new Date(s.inviatoQuando).toLocaleString(I18N.codice, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+    const come = s.inviatoDaSolo ? 'Il backup automatico ha già inviato questa versione, con tutte le tue modifiche, il {0}.' : 'Hai già inviato questa versione, con tutte le tue modifiche, il {0}.';
+    dlg('Inviare di nuovo?', `<p>Questo database è identico all’ultimo già inviato su Telegram.</p>${ora ? `<p data-nt><b>${esc(I18N.t(come).replace('{0}', ora))}</b></p>` : ''}
       <div class="azioni"><button class="btn" id="rno">Annulla</button><button class="btn primary" id="rsi" disabled>OK (3)</button></div>`, () => {
       const si = document.getElementById('rsi'), finestra = document.getElementById('dlg');
       let n = 3, chiuso = false;
@@ -148,7 +151,7 @@ async function salva() {
     if (S.ora !== prima) avvisino(I18N.t('✓ Inviato su Telegram'));
   } finally { salvando = false; if (tasto) tasto.disabled = false; }
 }
-function manda() { S.timer = null; if (attivo() && G.aperto() && G.S.modifiche !== S.inviate) invia(leggi()).catch(() => { /* gia' segnalato */ }); }
+function manda() { S.timer = null; if (attivo() && G.aperto() && G.S.modifiche !== S.inviate) invia(leggi(), true).catch(() => { /* gia' segnalato */ }); }
 /** dopo ogni modifica: un solo invio quando ci si ferma per qualche secondo */
 const ogni = () => Math.min(1000, Math.max(1, Math.floor(+leggi().ogni) || 1));
 function programma() {
@@ -378,12 +381,14 @@ async function controllaPermessi(x, scrivere) {
       righe.push('✓ Il bot è nella chat «' + (chat.title || chat.first_name || x.chat) + '».');
       if (gruppo) righe.push((await api(x.token, 'getMe')).can_read_all_group_messages ? '✓ Il bot legge i messaggi del gruppo.'
         : '✗ Privacy del bot attiva: in @BotFather usa /setprivacy → Disable, poi togli e rimetti il bot nel gruppo.');
-      let fissa = chat.type === 'private';
+      let fissa = chat.type === 'private', cancella = chat.type === 'private';
       if (!fissa) {
         const io = await api(x.token, 'getChatMember?chat_id=' + encodeURIComponent(x.chat) + '&user_id=' + x.token.split(':')[0]);
         fissa = io.status === 'creator' || (io.status === 'administrator' && (io.can_pin_messages || io.can_edit_messages));   // il permesso del gruppo non vale per i bot
+        cancella = io.status === 'creator' || !!io.can_delete_messages;
       }
       righe.push(fissa ? '✓ Il bot può fissare i backup.' : '✗ Il bot non può fissare: in Telegram apri il gruppo → Amministratori → aggiungi il bot con il permesso «Fissare messaggi».');
+      if (chat.type !== 'private') righe.push(cancella ? '✓ Il bot toglie da solo le notifiche «ha fissato…» dei backup.' : '○ Per togliere le notifiche «ha fissato…» (facoltativo): Amministratori → il bot → attiva «Elimina messaggi».');
     } catch (e) { righe.push(e.message); }
   }
   scrivere(righe);

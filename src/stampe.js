@@ -273,7 +273,7 @@ function nozze(t, id) {
   return { W, H, corpo: `<g transform="translate(0 ${giu})">${s}</g>` + testo(c, 886, OP.dedica.trim(), 24, t.tenue, { stile: 'italic', mio: true, larg: W - 300 }) + foglioNobile(t, W, H) };
 }
 function tappeDi(id) {
-  const NOMI = { Birth: 'Nascita', Death: 'Morte', Marriage: 'Matrimonio', Baptism: 'Battesimo', Christening: 'Battesimo', Residence: 'Residenza', Occupation: 'Lavoro', Education: 'Studi', Emigration: 'Emigrazione', Immigration: 'Arrivo', Burial: 'Sepoltura', Divorce: 'Divorzio', Engagement: 'Fidanzamento', 'Military Service': 'Servizio militare', Census: 'Censimento' };
+  const NOMI = { Birth: 'Nascita', Death: 'Morte', Marriage: 'Matrimonio', Separation: 'Separazione', Baptism: 'Battesimo', Christening: 'Battesimo', Residence: 'Residenza', Occupation: 'Lavoro', Education: 'Studi', Emigration: 'Emigrazione', Immigration: 'Arrivo', Burial: 'Sepoltura', Divorce: 'Divorzio', Engagement: 'Fidanzamento', 'Military Service': 'Servizio militare', Census: 'Censimento' };
   const p = DB.people[id];
   const tappe = p.ev.map(e => ({ y: e.y, m: e.m, d: e.d, tipo: e.tipo, a: NOMI[e.tipo] || e.tipo, b: [placeName(e.p), e.desc].filter(Boolean).join(' · '), q: tr(fmtDate(e)) }));
   p.fs.map(F).forEach(f => {
@@ -404,7 +404,7 @@ function calendario(t, id) {
   const metti = (e, segno, chi, peso) => { if (e && e.m >= 1 && e.m <= 12 && e.d) mesi[e.m - 1].push({ d: e.d, testo: segno + ' ' + chi + (e.y ? ' (' + giorno(e) + ')' : ''), peso }); };
   ordine.forEach((x, i) => {
     const p = DB.people[x];
-    p.fs.map(F).forEach(f => { if (OP.nozze && !f.evd.some(e => ['Divorce', 'Annulment', 'Relationship End'].includes(e.tipo)) && (f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
+    p.fs.map(F).forEach(f => { if (OP.nozze && !f.evd.some(e => ['Divorce', 'Separation', 'Annulment', 'Relationship End'].includes(e.tipo)) && (f.f === x || !f.f) && [f.f, f.m].filter(Boolean).every(va)) f.evd.filter(e => e.tipo === 'Marriage').forEach(e => metti(e, '⚭', [f.f, f.m].filter(Boolean).map(primoNome).join(' & '), i + 2 * ordine.length)); });
     if (!va(x)) return;
     if (p.live || !soloMorte) metti(p.b, '✶', nome(x), i);
     if (!p.live && morte) metti(p.d, '†', nome(x), i + (soloMorte ? 0 : ordine.length));

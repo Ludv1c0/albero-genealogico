@@ -203,7 +203,7 @@ function propaga(coppie, A, B, agganciati, presi, vietati) {
   return nuove;
 }
 
-const UNICI = ['Birth', 'Death', 'Baptism', 'Burial', 'Marriage', 'Divorce', 'Engagement', 'Cremation'];
+const UNICI = ['Birth', 'Death', 'Baptism', 'Burial', 'Marriage', 'Divorce', 'Separation', 'Engagement', 'Cremation'];
 
 /**
  * @param doc    documento da arricchire (viene modificato)

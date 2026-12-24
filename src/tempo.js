@@ -10,7 +10,7 @@ const TEMPO = (function () {
     pergamena: { nome: 'Pergamena', cielo: ['#f7edd5', '#e6d3a8'], testo: '#3b2a17', tenue: '#8a7350', oro: '#9a6b12', carta: '#fffaec', M: '#2f5f9e', F: '#a8406b', U: '#9a6b12', rotto: '#a3271a', stelle: false }
   };
   const SCELTE = { stile: 'notte', chi: 'tutto', segui: 'vivi', camera: 'regia', velocita: 1, zoom: 1, partenza: '', verso: 'avanti' };
-  const FINE_UNIONE = ['Divorce', 'Annulment', 'Relationship End'];
+  const FINE_UNIONE = ['Divorce', 'Separation', 'Annulment', 'Relationship End'];
   let M = null, T = null, gira = false, ultimo = 0, cv = null, reg = null, scena = null;   // scena: le persone dell'avvenimento in primo piano
   let piano = [], tratto = 0, inverso = false, finito = false;
   // un avvenimento per volta: ognuno ha il suo momento sullo schermo (secondi), gli anni vuoti scorrono in fretta
@@ -28,6 +28,18 @@ const TEMPO = (function () {
     stacchi: { nome: 'stacchi da cinema', max: 2.8, volo: 0 }
   };
   const A_TURNO = ['avvicina', 'carrello', 'allontana', 'giro', 'stacchi'];
+  const RITARDO = 1.7;                        // secondi: quanto aspetta chi nasce, mentre la camera scende dai genitori
+  const stesso = (k, l) => [[k, l], [k, l]];
+  const ALTRI = {                             // tipo: [per una persona, per più persone], ciascuno [senza luogo, con luogo]
+    Engagement: [['{0} si fidanza', '{0} si fidanza a {1}'], ['{0} si fidanzano', '{0} si fidanzano a {1}']],
+    Emigration: [['{0} emigra', '{0} emigra in {1}'], ['{0} emigrano', '{0} emigrano in {1}']],
+    Immigration: [['{0} arriva da emigrante', '{0} arriva in {1}'], ['{0} arrivano da emigranti', '{0} arrivano in {1}']],
+    Graduation: stesso('{0}: diploma o laurea', '{0}: diploma o laurea a {1}'),
+    'Military Service': stesso('{0}: servizio militare', '{0}: servizio militare a {1}'),
+    Retirement: [['{0} va in pensione', '{0} va in pensione a {1}'], ['{0} vanno in pensione', '{0} vanno in pensione a {1}']],
+    Naturalization: stesso('{0}: nuova cittadinanza', '{0}: nuova cittadinanza, {1}')
+  };
+  const frase = e => e.v.reduce((s, v, i) => s.split('{' + i + '}').join(v), tr(e.k));
   const tr = s => (typeof I18N !== 'undefined' ? I18N.t(s) : s);
   const frazione = (y, m, d) => y + (((m || 1) - 1) + ((d || 1) - 1) / 31) / 12;
   const quando = e => e && e.y ? frazione(e.y, e.m, e.d) : null;
@@ -76,7 +88,7 @@ const TEMPO = (function () {
         const da = primo ? quando(primo) : nati.length ? Math.min(...nati) - 0.8 : Math.max(a.nato, b.nato) + 25;
         const fine = f.evd.find(e => FINE_UNIONE.includes(e.tipo)), al = fine ? (quando(fine) != null ? quando(fine) : da + 5) : null;
         inizioCoppia = da;
-        legami.push({ tipo: 'coppia', a: a.id, b: b.id, da, al, daP: !!(primo && primo.m), alP: !!(fine && fine.m), stimato: !primo, sposi: !!(primo && primo.tipo === 'Marriage') });
+        legami.push({ tipo: 'coppia', a: a.id, b: b.id, da, al, fine: fine && fine.tipo, daP: !!(primo && primo.m), alP: !!(fine && fine.m), stimato: !primo, sposi: !!(primo && primo.tipo === 'Marriage') });
       }
       for (const cid of f.ch) {
         const figlio = nodi.get(cid); if (!figlio) continue;
@@ -96,30 +108,55 @@ const TEMPO = (function () {
       }
     }
     ordina(nodi, legami);
-    const eventi = [];
+    const eventi = [], pieno = id => (nodi.get(id).nome + ' ' + nodi.get(id).cognome).trim();
+    const metti = (t, c, chi, k, v, altro) => eventi.push(Object.assign({ t, c, chi, k, v }, altro));
     for (const x of legami) {
-      const a = nodi.get(x.a), b = nodi.get(x.b), chi = [x.a, x.b];
-      if (x.tipo === 'coppia') {
+      const a = nodi.get(x.a), b = nodi.get(x.b), chi = [x.a, x.b], coppia = x.tipo === 'coppia';
+      if (coppia) {
         const nomi = a.nome + ' & ' + b.nome;
-        eventi.push({ t: x.da, c: '⚭', chi, s: (x.sposi ? 'Si sposano ' : 'Insieme ') + nomi });
-        if (x.al != null) eventi.push({ t: x.al, c: '✂', chi, s: 'Si separano ' + nomi });
+        metti(x.da, '⚭', chi, x.sposi ? 'Si sposano {0}' : 'Insieme {0}', [nomi], { coppia });
+        if (x.al != null) metti(x.al, '✂', chi, x.fine === 'Divorce' ? 'Divorziano {0}' : x.fine === 'Annulment' ? 'Matrimonio annullato: {0}' : 'Si separano {0}', [nomi], { coppia });
       } else {
-        if (!x.bio && x.datato) eventi.push({ t: x.da, c: '❦', chi, s: 'Nuovo legame: ' + a.nome + ' e ' + b.nome });
-        if (x.al != null) eventi.push({ t: x.al, c: '✂', chi, s: 'Si scioglie il legame: ' + a.nome + ' e ' + b.nome });
+        if (!x.bio && x.datato) metti(x.da, '❦', chi, 'Nuovo legame: {0}', [a.nome + ' & ' + b.nome]);
+        if (x.al != null) metti(x.al, '✂', chi, 'Si scioglie il legame: {0}', [a.nome + ' & ' + b.nome]);
       }
     }
     for (const n of nodi.values()) {
-      if (!n.stimata) eventi.push({ t: n.nato, c: '✶', chi: [n.id], s: 'Nasce ' + n.nome + ' ' + n.cognome });
-      if (n.morto != null && quando(DB.people[n.id].d) != null) eventi.push({ t: n.morto, c: '†', chi: [n.id], s: 'Muore ' + n.nome + ' ' + n.cognome });
+      if (!n.stimata) {
+        const genitori = [...new Set(legami.filter(x => x.tipo === 'figlio' && x.bio && x.b === n.id).map(x => x.a))].slice(0, 2);
+        const figlio = n.sesso === 'F' ? 'figlia di' : n.sesso === 'M' ? 'figlio di' : 'da';
+        const k = !genitori.length ? 'Nasce {0}' : 'Nasce {0}, ' + figlio + (genitori.length > 1 ? ' {1} e {2}' : ' {1}');
+        metti(n.nato, '✶', [n.id, ...genitori], k, [pieno(n.id), ...genitori.map(pieno)], genitori.length ? { nasce: n.id, genitori } : null);
+        if (genitori.length) n.rit = RITARDO;                       // prima i genitori, poi la linea, poi chi nasce
+      }
+      if (n.morto != null && quando(DB.people[n.id].d) != null) metti(n.morto, '†', [n.id], 'Muore {0}', [pieno(n.id)]);
+    }
+    // gli altri avvenimenti che raccontano qualcosa: chi li vive insieme ha una sola didascalia
+    const altri = new Map();
+    const annota = (e, ids) => {
+      const testi = ALTRI[e.tipo]; if (!testi || !e.y) return;
+      const luogo = e.p && DB.places[e.p] ? DB.places[e.p].name : '', k = e.tipo + '|' + quando(e) + '|' + luogo;
+      const v = altri.get(k) || altri.set(k, { e, luogo, chi: new Set() }).get(k);
+      ids.forEach(id => nodi.has(id) && v.chi.add(id));
+    };
+    for (const n of nodi.values()) for (const e of DB.people[n.id].ev) if (e.ruolo === 'Primary') annota(e, [n.id]);
+    for (const fam of Object.values(DB.families)) for (const e of fam.evd) annota(e, [fam.f, fam.m].filter(Boolean));
+    for (const { e, luogo, chi } of altri.values()) {
+      const ids = [...chi]; if (!ids.length) continue;
+      const nomi = ids.length === 1 ? pieno(ids[0]) : ids.map(id => nodi.get(id).nome).join(' & ');
+      const [uno, tanti] = ALTRI[e.tipo], [k, kLuogo] = ids.length === 1 ? uno : tanti;
+      const t = Math.max(quando(e), ...ids.map(id => nodi.get(id).nato + 0.1));
+      metti(t, '•', ids, luogo ? kLuogo : k, [nomi, luogo]);
     }
     eventi.sort((a, b) => a.t - b.t);
     const tempi = [...[...nodi.values()].flatMap(n => [n.nato, n.morto]), ...legami.flatMap(x => [x.da, x.al])].filter(x => x != null);
     const da = Math.floor(Math.min(...tempi)) - 1, a = Math.ceil(Math.max(new Date().getFullYear(), ...tempi)) + 1;
     // l'orologio dello schermo: per ogni istante con un avvenimento un momento tutto suo
     const inizio = Number.isFinite(da) ? da : 1900, istanti = [...new Set(eventi.map(e => e.t))], anni = [inizio], secondi = [0];
-    const metti = (t, s) => { anni.push(t); secondi.push(secondi[secondi.length - 1] + s); };
-    istanti.forEach((t, i) => metti(t, i ? MOMENTO + Math.min(PAUSA_MAX, (t - istanti[i - 1]) * PER_ANNO) : 1));
-    metti(Math.max(a, anni[anni.length - 1] + 1), MOMENTO + 3);           // coda: si riguarda tutta la famiglia
+    const segna = (t, s) => { anni.push(t); secondi.push(secondi[secondi.length - 1] + s); };
+    const lungo = istanti.map(t => MOMENTO + (eventi.some(e => e.t === t && e.genitori) ? RITARDO : 0));
+    istanti.forEach((t, i) => segna(t, i ? lungo[i - 1] + Math.min(PAUSA_MAX, (t - istanti[i - 1]) * PER_ANNO) : 1));
+    segna(Math.max(a, anni[anni.length - 1] + 1), (lungo[lungo.length - 1] || MOMENTO) + 3);           // coda: si riguarda tutta la famiglia
     return { nodi, legami, eventi, istanti, anni, secondi, da: inizio, a: anni[anni.length - 1] };
   }
   /** avvenimenti dello stesso anno senza il mese: un ordine plausibile (nascite, unioni, nuovi legami, rotture, morti) */
@@ -153,8 +190,8 @@ const TEMPO = (function () {
   }
   const orologio = anno => fra(M.anni, M.secondi, anno), annoDi = sec => fra(M.secondi, M.anni, sec);
   /** quanto è avanti un'animazione cominciata nell'anno `inizio`, misurata in secondi di schermo */
-  const avanzato = (inizio, t, durata) => inizio > t ? 0 : dolce((orologio(t) - orologio(inizio)) / (durata || 0.8));
-  const comparsa = (n, t) => avanzato(n.nato, t);
+  const avanzato = (inizio, t, durata, dopo) => inizio > t ? 0 : dolce((orologio(t) - orologio(inizio) - (dopo || 0)) / (durata || 0.8));
+  const comparsa = (n, t) => avanzato(n.nato, t, 0.8, n.rit);
   const unisci = (p, q) => !p ? q.slice() : !q ? p : [Math.min(p[0], q[0]), Math.max(p[1], q[1]), Math.min(p[2], q[2]), Math.max(p[3], q[3])];
   const casella = (n, m) => [n.x - m, n.x + CW + m, n.y - m, n.y + CH + m];
   const tutta = () => [...M.nodi.values()].reduce((r, n) => unisci(r, casella(n, 20)), null);
@@ -172,7 +209,8 @@ const TEMPO = (function () {
   /** l'inquadratura dell'avvenimento `i` quando ne è passata la frazione `h`: non taglia mai chi ne è protagonista */
   function vista(i, h) {
     const nome = SCELTE.camera === 'regia' ? A_TURNO[i % A_TURNO.length] : SCELTE.camera;
-    const r = persone(i).reduce((q, id) => unisci(q, casella(M.nodi.get(id), 30)), null);
+    let r = persone(i).reduce((q, id) => unisci(q, casella(M.nodi.get(id), 30)), null);
+    if (diAllora(i).some(e => e.coppia)) r = [r[0], r[1], r[2], r[3] + 50];
     const hi = Math.min(CAMERE[SCELTE.camera].max, scala(r)), morbido = dolce(h);
     const v = { cx: (r[0] + r[1]) / 2, cy: (r[2] + r[3]) / 2, s: hi, rot: 0, r };
     const da = (a, b, k) => hi * (a + (b - a) * k);
@@ -190,6 +228,14 @@ const TEMPO = (function () {
     }
     return v;
   }
+  /** la nascita: i genitori, poi giù lungo la linea, poi la famiglia insieme. `sec` = secondi dall'arrivo */
+  function vistaNascita(e, sec) {
+    const max = CAMERE[SCELTE.camera].max, riq = ids => ids.reduce((q, id) => unisci(q, casella(M.nodi.get(id), 40)), null);
+    const inq = (r, s) => ({ cx: (r[0] + r[1]) / 2, cy: (r[2] + r[3]) / 2, s: Math.min(max, scala(r), s || Infinity), rot: 0, r });
+    const tutti = riq([e.nasce, ...e.genitori]), su = inq(riq(e.genitori), 2.2), giu = inq(riq([e.nasce]), su.s * 1.15), insieme = inq(tutti);
+    const tra = (a, b, k) => ({ cx: a.cx + (b.cx - a.cx) * k, cy: a.cy + (b.cy - a.cy) * k, s: a.s + (b.s - a.s) * k, rot: 0, r: tutti });
+    return sec < 2.1 ? tra(su, giu, dolce((sec - 0.6) / 1.3)) : tra(giu, insieme, dolce((sec - 2.1) / 1));
+  }
   function inquadra(t) {
     const intera = tutta(), tutto = { cx: (intera[0] + intera[1]) / 2, cy: (intera[2] + intera[3]) / 2, s: Math.min(1.7, scala(intera)), rot: 0, r: intera };
     const tra = (a, b, k) => a + (b - a) * k;
@@ -198,15 +244,17 @@ const TEMPO = (function () {
     const f = SCELTE.segui === 'vivi' && primoPiano(t);
     if (f) {
       const C = CAMERE[SCELTE.camera], u = orologio(t), arrivo = orologio(M.istanti[f.i]);
+      const nascita = i => diAllora(i).find(e => e.genitori);
+      const sosta = (i, h, sec) => nascita(i) ? vistaNascita(nascita(i), sec) : vista(i, h);
       if (f.k < 1) {                                                  // in volo dal precedente
-        const a = f.i ? vista(f.i - 1, 1) : tutto, b = vista(f.i, 0);
+        const a = f.i ? sosta(f.i - 1, 1, 99) : tutto, b = sosta(f.i, 0, 0);
         v = misto(a, b, f.k);
         // se il salto è lungo la camera si alza a metà del volo; il drone sale fino a vedere tutti
         const alto = SCELTE.camera === 'drone' ? tutto.s : Math.min(a.s, b.s, Math.max(tutto.s, scala(unisci(a.r, b.r))));
         v.s = tra(v.s, alto, 4 * f.k * (1 - f.k) * (SCELTE.camera === 'drone' ? 1 : 0.75));
       } else {
         const poi = f.i + 1 < M.istanti.length ? orologio(M.istanti[f.i + 1]) - C.volo : arrivo + MOMENTO;
-        v = vista(f.i, tra01((u - arrivo) / Math.max(0.3, poi - arrivo)));
+        v = sosta(f.i, tra01((u - arrivo) / Math.max(0.3, poi - arrivo)), u - arrivo);
       }
       const fine = dolce((u - (orologio(M.a) - 2.5)) / 2);
       v = misto(v, tutto, fine);
@@ -230,7 +278,7 @@ const TEMPO = (function () {
 
   function legame(g, x, t, S) {
     if (t < x.da) return;
-    const a = M.nodi.get(x.a), b = M.nodi.get(x.b), cresce = avanzato(x.da, t), rotto = x.al != null && t >= x.al;
+    const a = M.nodi.get(x.a), b = M.nodi.get(x.b), nascita = x.tipo === 'figlio' && x.bio && b.rit && x.da === b.nato, cresce = nascita ? avanzato(x.da, t, 1.2, 0.6) : avanzato(x.da, t), rotto = x.al != null && t >= x.al;
     const dopo = rotto ? avanzato(x.al, t, 2) : 0;
     g.save();
     g.lineCap = 'round';
@@ -239,18 +287,18 @@ const TEMPO = (function () {
     g.lineWidth = x.tipo === 'coppia' ? 5 : 3;
     if (x.stimato || (x.tipo === 'figlio' && !x.bio)) g.setLineDash([9, 8]);
     if (x.tipo === 'coppia') {
-      const [s, d] = a.x <= b.x ? [a, b] : [b, a], p = [s.x + CW, s.y + CH / 2], q = [d.x, d.y + CH / 2];
-      const vicini = q[0] > p[0] && q[0] - p[0] < CW && p[1] === q[1];
-      const punto = vicini ? u => [p[0] + (q[0] - p[0]) * u, p[1]] : u => {           // lontani: un arco sopra le caselle
-        const x0 = s.x + CW / 2, x1 = d.x + CW / 2, v = 1 - u, alto = Math.min(s.y, d.y) - 46;
-        return [v * v * x0 + 2 * v * u * (x0 + x1) / 2 + u * u * x1, v * v * s.y + 2 * v * u * alto + u * u * d.y];
-      };
-      const traccia = (u0, u1) => { g.beginPath(); for (let i = 0; i <= 20; i++) { const [px, py] = punto(u0 + (u1 - u0) * i / 20); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); };
+      const [s, d] = a.x <= b.x ? [a, b] : [b, a], p = [s.x + CW / 2, s.y + CH], q = [d.x + CW / 2, d.y + CH];
+      const sotto = Math.max(p[1], q[1]) + Math.min(84, 58 + (q[0] - p[0]) * 0.03), mezzo = [(p[0] + q[0]) / 2, sotto];
+      const punto = u => { const v = 1 - u; return [v * v * p[0] + 2 * v * u * mezzo[0] + u * u * q[0], v * v * p[1] + 2 * v * u * mezzo[1] + u * u * q[1]]; };
+      const traccia = (u0, u1) => { g.beginPath(); for (let i = 0; i <= 24; i++) { const [px, py] = punto(u0 + (u1 - u0) * i / 24); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); };
+      g.lineWidth = 7;
       if (rotto) { const vuoto = 0.08 + 0.2 * dopo; traccia(0, 0.5 - vuoto); traccia(0.5 + vuoto, 1); }
       else traccia(0, cresce);
-      const [mx, my] = punto(0.5);
-      g.setLineDash([]); g.fillStyle = g.strokeStyle; g.font = '22px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (cresce > 0.6) g.fillText(rotto ? '✂' : '⚭', mx, my - (vicini ? 14 : 8));
+      if (cresce > 0.5) {
+        const [mx, my] = punto(0.5);
+        g.setLineDash([]); g.fillStyle = S.carta; g.beginPath(); g.arc(mx, my, 17, 0, 7); g.fill(); g.lineWidth = 2.5; g.stroke();
+        g.fillStyle = g.strokeStyle; g.font = '24px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(rotto ? '✂' : '⚭', mx, my + 1);
+      }
     } else {
       const p = [a.x + CW / 2, a.y + CH], q = [b.x + CW / 2, b.y];
       if (rotto) { g.setLineDash([3, 12]); ramo(g, p, q, 1); } else ramo(g, p, q, cresce);
@@ -267,7 +315,7 @@ const TEMPO = (function () {
   function persona(g, n, t, S) {
     const c = comparsa(n, t);
     if (!c) return;
-    const spento = n.morto != null ? avanzato(n.morto, t) : 0, nuovo = 1 - avanzato(n.nato, t, 2.5), colore = S[n.sesso] || S.U;
+    const spento = n.morto != null ? avanzato(n.morto, t) : 0, nuovo = 1 - avanzato(n.nato, t, 2.5, n.rit), colore = S[n.sesso] || S.U;
     const k = 0.6 + 0.4 * c + 0.1 * Math.sin(Math.PI * c);
     g.save();
     g.translate(n.x + CW / 2, n.y + CH / 2); g.scale(k, k); g.translate(-CW / 2, -CH / 2);
@@ -277,6 +325,12 @@ const TEMPO = (function () {
     tondo(g, 0, 0, CW, CH, 14); g.fillStyle = S.carta; g.fill();
     g.shadowBlur = 0;
     g.lineWidth = 2.5; g.strokeStyle = spento > 0.5 ? S.tenue : colore; g.stroke();
+    if (spento > 0) {                                                // lutto: una cornice nera sfumata intorno
+      g.save(); g.globalAlpha = 0.85 * spento * c;
+      g.shadowColor = '#000'; g.shadowBlur = 14; g.strokeStyle = '#050505'; g.lineWidth = 9; tondo(g, -6, -6, CW + 12, CH + 12, 18); g.stroke();
+      g.shadowBlur = 0; g.strokeStyle = 'rgba(190,190,200,.35)'; g.lineWidth = 1.2; tondo(g, -11.5, -11.5, CW + 23, CH + 23, 22); g.stroke();
+      g.restore();
+    }
     g.fillStyle = spento > 0.5 ? S.tenue : colore; tondo(g, 7, 9, 5, CH - 18, 2.5); g.fill();
     if (acceso) { g.lineWidth = 3; g.strokeStyle = S.oro; g.shadowColor = S.oro; g.shadowBlur = 18; tondo(g, -5, -5, CW + 10, CH + 10, 17); g.stroke(); g.shadowBlur = 0; g.globalAlpha = c; }
     if (n.id === SCELTE.partenza) { g.lineWidth = 4; g.strokeStyle = S.oro; tondo(g, -7, -7, CW + 14, CH + 14, 19); g.stroke(); }
@@ -342,9 +396,15 @@ const TEMPO = (function () {
     }
     const f = primoPiano(T);
     if (f && scena) {
-      g.textAlign = 'center'; g.fillStyle = S.testo; g.font = 'italic 30px Georgia, serif';
-      g.globalAlpha = f.k;
-      diAllora(f.i).slice(0, 2).forEach((e, i) => g.fillText(Math.floor(e.t) + ' · ' + tr(e.s), L / 2, 84 + i * 38, 660));
+      const font = 'italic 30px Georgia, serif';
+      g.font = font; g.textAlign = 'center';
+      const righe = diAllora(f.i).slice(0, 2).flatMap(e => aCapo(Math.floor(e.t) + ' · ' + frase(e), 820, font)).slice(0, 3);
+      g.font = font;
+      const largo = Math.max(...righe.map(r => g.measureText(r).width)) + 56, alto = righe.length * 38 + 16;
+      g.globalAlpha = 0.82 * f.k; g.fillStyle = S.carta; tondo(g, (L - largo) / 2, 62, largo, alto, 18); g.fill();
+      g.globalAlpha = f.k; g.lineWidth = 1.5; g.strokeStyle = S.oro; g.stroke();
+      g.fillStyle = S.testo; g.textBaseline = 'alphabetic';
+      righe.forEach((r, i) => g.fillText(r, L / 2, 98 + i * 38));
       g.globalAlpha = 1;
     }
     g.fillStyle = S.oro; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -359,7 +419,7 @@ const TEMPO = (function () {
   // ---------------------------------------------------------------- percorso e comandi
   /** i tratti da percorrere: dall'inizio o dalla persona scelta, in avanti, indietro o entrambi */
   function percorso() {
-    const p = M.nodi.get(SCELTE.partenza), b = p ? annoDi(orologio(p.nato) + 1) : null, v = SCELTE.verso;
+    const p = M.nodi.get(SCELTE.partenza), b = p ? annoDi(orologio(p.nato) + (p.rit || 0) + 1) : null, v = SCELTE.verso;
     const avanti = { da: b != null ? b : M.da, a: M.a }, indietro = { da: b != null ? b : M.a, a: M.da };
     return v === 'avanti' ? [avanti] : v === 'indietro' ? [indietro] : v === 'ia' ? [indietro, avanti] : [avanti, indietro];
   }

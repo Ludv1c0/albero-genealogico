@@ -207,7 +207,7 @@ function dlgAltroGenitore(pid) {
 }
 
 // ---------------------------------------------------------------- sciogliere e datare i legami
-const FINI = ['Divorce', 'Annulment', 'Relationship End'];
+const FINI = ['Divorce', 'Separation', 'Annulment', 'Relationship End'];
 const inizioFine = f => ({ inizio: f.evd.find(e => e.tipo === 'Marriage') || f.evd.find(e => e.tipo === 'Relationship Start'), fine: f.evd.find(e => FINI.includes(e.tipo)) });
 const periodo = (a, b) => [a && fmtDate(a) ? 'dal ' + fmtDate(a) : '', b ? (fmtDate(b) ? 'al ' + fmtDate(b) : 'terminata') : ''].filter(Boolean).join(' · ');
 const legameGenitore = (cid, gid) => P(cid).ev.find(e => e.tipo === 'Parental Link' && e.desc === fullName(P(gid)));
@@ -226,7 +226,7 @@ function dlgSciogli(pid, tipo, altro, fid) {
   const chiediTaglio = (testo, fai) => conferma('Cancellare il legame?', testo, 'Cancella il legame', () => esegui('Legame cancellato', fai, chiusi));
   if (tipo === 'partner') {
     const f = F(fid), x = inizioFine(f), sposati = f.rel === 'Married' || (x.inizio && x.inizio.tipo === 'Marriage');
-    const fini = sposati ? [['Divorce', 'divorzio o separazione'], ['Annulment', 'annullamento'], ['Relationship End', 'fine della relazione']] : [['Relationship End', 'fine della relazione'], ['Divorce', 'divorzio o separazione']];
+    const fini = sposati ? [['Divorce', 'divorzio'], ['Separation', 'separazione'], ['Annulment', 'annullamento'], ['Relationship End', 'fine della relazione']] : [['Relationship End', 'fine della relazione'], ['Separation', 'separazione'], ['Divorce', 'divorzio']];
     dlg('Legame: ' + titolo, `
       <p class="note">Se la relazione è <b>finita</b>, registra la data di fine: resta nella storia della famiglia. Se era <b>sbagliata</b>, cancellala.</p>
       <h3>Inizio</h3>${campiData('i', x.inizio && x.inizio.data)}
@@ -349,7 +349,7 @@ const GRUPPI_EVENTO = {
     ['Casa e spostamenti', ['Residence', 'Emigration', 'Immigration', 'Naturalization', 'Census']],
     ['Studio e lavoro', ['Education', 'Graduation', 'Degree', 'Occupation', 'Retirement', 'Military Service', 'Ordination']],
     ['Documenti e altro', ['Will', 'Probate', 'Property', 'Religion', 'Medical Information']]],
-  family: [['Coppia', ['Marriage', 'Engagement', 'Relationship Start', 'Divorce', 'Annulment', 'Relationship End']],
+  family: [['Coppia', ['Marriage', 'Engagement', 'Relationship Start', 'Divorce', 'Separation', 'Annulment', 'Relationship End']],
     ['Casa e spostamenti', ['Residence', 'Census']]]
 };
 function sceltaTipo(tipoOgg, attuale) {

@@ -55,7 +55,12 @@ deaths, each with its own moment on screen. Events of the same year are shown in
 - **Full screen** (Esc to leave), starry or parchment style, four speeds.
 - **Export video** records it in your browser and downloads the file.
 
-Ended relationships break apart and those who die fade. Missing dates are estimated and drawn dashed.
+- A birth starts on the **parents**: the camera follows the lines down to the newborn.
+- A caption says what is happening: who was born and to whom, who gets married, divorces or separates,
+  who dies, gets engaged, emigrates or arrives somewhere, graduates, retires.
+
+Couples are joined by an arc under the two cards. Ended relationships break apart; those who die fade
+inside a black frame. Missing dates are estimated and drawn dashed.
 
 ## Make room
 
@@ -288,8 +293,9 @@ The database is then sent after every change and pinned.
 
 **When backups are sent.** Automatically every *N* changes (you choose *N*; 1 by default), and at any
 moment with the **Save** button next to **Telegram**, which also shows how many changes are waiting.
-If nothing changed since the last file sent, it asks first (**OK** becomes clickable after 3 seconds); a
-short pop-up confirms each delivery.
+If that exact version is already in the chat (often because the automatic backup sent it), it says when
+and asks first (**OK** becomes clickable after 3 seconds); a short pop-up confirms each delivery, automatic
+ones included.
 
 **Recognising a backup.** Each message lists when the tree was last modified and how many people,
 families, events, dates, notes, photos, sources and places it holds. The same summary appears under the

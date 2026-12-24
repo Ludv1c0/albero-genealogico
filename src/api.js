@@ -155,7 +155,7 @@ comando('famiglia', 'Dettagli di una famiglia: padre, madre, figli, tipo di unio
   const f = fam(a.famiglia_id);
   return { padre: f.f ? breve(f.f) : null, madre: f.m ? breve(f.m) : null, figli: f.ch.map(c => Object.assign(breve(c), f.figli[c])), unione: f.rel, eventi: f.evd.map(EV), note: f.note.map(n => ({ nota_id: n.id, testo: n.testo })) };
 });
-comando('evento_famiglia', 'Crea o aggiorna un evento di coppia (Marriage, Divorce, Engagement...).', obj({ famiglia_id: S(''), tipo: S('tipo Gramps in inglese'), data: DATA, luogo: S(''), descrizione: S(''), evento_id: S('per modificarne uno') }, ['famiglia_id', 'tipo']), a => {
+comando('evento_famiglia', 'Crea o aggiorna un evento di coppia (Marriage, Divorce, Separation, Engagement...).', obj({ famiglia_id: S(''), tipo: S('tipo Gramps in inglese'), data: DATA, luogo: S(''), descrizione: S(''), evento_id: S('per modificarne uno') }, ['famiglia_id', 'tipo']), a => {
   const f = fam(a.famiglia_id), gia = a.evento_id ? f.evd.find(e => e.id === a.evento_id) : f.evd.find(e => e.tipo === a.tipo);
   return { evento: G.op.evento('family', a.famiglia_id, { id: gia && gia.id, tipo: a.tipo, data: a.data ? data(a.data) : gia ? gia.data : data(), luogo: a.luogo == null ? (gia ? placeName(gia.p) : '') : a.luogo, desc: a.descrizione == null ? (gia ? gia.desc : '') : a.descrizione }) };
 }, W);

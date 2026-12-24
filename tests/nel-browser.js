@@ -596,6 +596,22 @@
       t('Salva: dopo 3 secondi OK si può premere', !!ok4 && !ok4.disabled);
       ok4.click(); await new Promise(r => setTimeout(r, 1500));
       t('Salva: confermando si reinvia', invii === 3, invii);
+      {
+        // il caso segnalato: modifico un legame e tolgo una persona dopo l'ultimo invio
+        localStorage.setItem('albero-telegram', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('albero-telegram')), { auto: false })));
+        const x = Object.keys(DB.people).find(p => parentsOf(p).length);
+        api('nuova_persona', { dati: nuova('DaTogliere', 'M') });
+        tasto.click(); await new Promise(r => setTimeout(r, 1500)); const prima = invii;
+        G.tx('x', () => { G.op.sciogliGenitore(x, parentsOf(x)[0]); G.op.elimina(Object.keys(DB.people).find(p => DB.people[p].n === 'DaTogliere')); }); aggiorna();
+        tasto.click(); await new Promise(r => setTimeout(r, 1500));
+        t('dopo aver tolto un legame e una persona si invia senza dire che è identico', invii === prima + 1 && document.getElementById('dlg').hidden, invii - prima);
+        localStorage.setItem('albero-telegram', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('albero-telegram')), { auto: true, ogni: 1 })));
+        api('nuova_persona', { dati: nuova('AutoInvio', 'F') }); await attesa();
+        t('invio automatico: compare l\'avviso', /automatico inviato/.test((document.querySelector('.avvisino') || {}).textContent || '') || invii === prima + 2, invii - prima);
+        tasto.click(); await new Promise(r => setTimeout(r, 400));
+        t('se l\'ha già inviata il backup automatico, lo dice con l\'orario', /backup automatico ha già inviato/.test(document.getElementById('dlg').textContent), document.getElementById('dlg').textContent.slice(0, 160));
+        document.getElementById('rno').click(); await new Promise(r => setTimeout(r, 300));
+      }
       localStorage.removeItem('albero-telegram'); TG.azzera(); TG.pulsante(); window.fetch = vero;
       t('Salva: senza bot collegato il tasto non c\'è', tasto.hidden);
     }
@@ -611,7 +627,7 @@
         return ok(true);
       };
       localStorage.setItem('albero-telegram', JSON.stringify({ token: '123:abc', chat: '5', auto: true }));
-      await TG.controlla({ token: '123:abc', chat: '5' }); await new Promise(r => setTimeout(r, 800));
+      TG.aperto(); await TG.controlla({ token: '123:abc', chat: '5' }); await new Promise(r => setTimeout(r, 800));
       t('si cancella solo la notifica di fissaggio del bot su un file di albero', tolte.length === 1 && tolte[0] === 11, tolte);
       localStorage.removeItem('albero-telegram'); TG.azzera(); TG.pulsante(); window.fetch = vero;
     }
@@ -819,7 +835,8 @@
       const S = TEMPO.sicura;
       for (const cam of TEMPO.camere) {
         TEMPO.scegli({ camera: cam, segui: 'vivi', partenza: '' });
-        const fuori = ev.filter(e => e.chi.some(id => { const r = TEMPO.riquadroDi(id, e.t + 1e-6); return r.x0 < S.x0 - 30 || r.x1 > S.x1 + 30 || r.y0 < S.y0 - 30 || r.y1 > S.y1 + 30; }));
+        const fra = (x, sec) => { const u = TEMPO.orologio(x) + sec; let a = x, b = x + 60; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; TEMPO.orologio(m) < u ? a = m : b = m; } return a; };
+        const fuori = ev.filter(e => e.chi.some(id => { const r = TEMPO.riquadroDi(id, e.genitori ? fra(e.t, 3.15) : e.t + 1e-6); return r.x0 < S.x0 - 30 || r.x1 > S.x1 + 30 || r.y0 < S.y0 - 30 || r.y1 > S.y1 + 30; }));
         t('camera «' + cam + '»: gli avvenimenti restano nel riquadro libero', fuori.length <= ev.length * 0.03, fuori.length + '/' + ev.length);
       }
       // la camera deve muoversi davvero: con ogni movimento lo zoom cambia sullo stesso avvenimento
@@ -829,6 +846,14 @@
         const giri = cam === 'regia' ? 0.25 : 0, ist = [0.02, 0.35, 0.7, 1.4 + giri].map(dopo => { let a = x, b = x + 40; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; TEMPO.orologio(m) < u + dopo ? a = m : b = m; } return TEMPO.riquadroDi(chi, a); });
         const s = ist.map(r => r.s), xs = ist.map(r => (r.x0 + r.x1) / 2);
         t('camera «' + cam + '»: si muove davvero', Math.max(...s) / Math.min(...s) > 1.05 || Math.max(...xs) - Math.min(...xs) > 40, s.map(v => v.toFixed(2)) + ' ' + xs.map(Math.round));
+      }
+      {
+        const n = d.eventi.find(e => e.genitori && e.genitori.length === 2);
+        const fra = sec => { const u = TEMPO.orologio(n.t) + sec; let a = n.t, b = n.t + 60; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; TEMPO.orologio(m) < u ? a = m : b = m; } return a; };
+        const dentro = (id, sec) => { const r = TEMPO.riquadroDi(id, fra(sec)); return r.x0 >= 0 && r.x1 <= 1600 && r.y0 >= 100 && r.y1 <= 800; };
+        const y = sec => (TEMPO.riquadroDi(n.nasce, fra(sec)).y0 + TEMPO.riquadroDi(n.nasce, fra(sec)).y1) / 2;
+        t('nascita: la camera parte dai genitori, scende e mostra tutti e tre', n.genitori.every(g => dentro(g, 0.1)) && y(0.1) - y(1.9) > 40 && [n.nasce, ...n.genitori].every(i => dentro(i, 3.15)), Math.round(y(0.1)) + ' ' + Math.round(y(1.9)));
+        t('didascalie: la nascita dice di chi è figlio', /^Nasce \{0\}, (figlio di|figlia di|da) \{1\} e \{2\}$/.test(n.k) && n.v.length === 3 && n.v.every(Boolean), n.k + ' ' + n.v);
       }
       TEMPO.scegli({ camera: 'primi' });
       {
@@ -854,6 +879,21 @@
       t('Esc esce dallo schermo intero', !c.classList.contains('intero'));
       TEMPO.scegli({ partenza: '', verso: 'avanti' }); setView('nuclei');
       await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
+    }
+    {
+      // ---- la separazione, oltre al divorzio
+      const tenuto = G.xml();
+      let fid, a, b;
+      G.tx('x', () => { a = G.op.creaPersona({ n: 'SepUno', g: 'M' }); b = G.op.creaPersona({ n: 'SepDue', g: 'F' }); }); aggiorna();
+      api('aggiungi_parente', { id: a, legame: 'partner', altro_id: b });
+      fid = Object.values(DB.families).find(f => [f.f, f.m].includes(a) && [f.f, f.m].includes(b)).id;
+      api('evento_famiglia', { famiglia_id: fid, tipo: 'Marriage', data: { anno: 1990 } });
+      dlgSciogli(a, 'partner', b, fid);
+      t('sciogli: tra le possibilità c\'è anche la separazione', [...document.querySelectorAll('#dlg option')].some(o => o.value === 'Separation')); chiudiDlg();
+      api('evento_famiglia', { famiglia_id: fid, tipo: 'Separation', data: { anno: 2001 } });
+      setView('tempo');
+      t('filmato: la separazione chiude la coppia', TEMPO.dati().eventi.some(e => e.c === '✂' && e.k === 'Si separano {0}' && Math.floor(e.t) === 2001));
+      setView('nuclei'); await G.apri(new TextEncoder().encode(tenuto).buffer, G.S.nomeFile); aggiorna();
     }
     // ---- lingue
     const segni = s => JSON.stringify([(s.match(/\{\d\}/g) || []).sort(), (s.match(/<\/?(?:b|i|em|strong|a|br)\b/g) || []).sort()]);
